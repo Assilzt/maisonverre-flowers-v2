@@ -1,4 +1,4 @@
-# MaisonVerre Flowers V2 · Atlasio Operations
+# Website Store · Lumen Operations
 
 نسخة مستقلة من Source ZIP الخاص بالمشروع. تحتفظ بواجهة الزهور وتعيد تنظيم لوحة Atlasio بواجهة موحّدة، وتفصل Frontend وBackend وAPI وDatabase. لا يتضمن هذا Repository بيانات العملاء أو مفاتيح الخدمات أو ربط Vercel القديم.
 
