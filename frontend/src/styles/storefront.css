@@ -393,10 +393,15 @@
 .mv-offer:active {
   transform: scale(0.98);
 }
+/* Chosen offer: a soft green wash so it stands out without shouting. */
 .mv-offer.is-selected {
   border-color: var(--tint);
-  background: #fff;
+  background: linear-gradient(180deg, #e9f6ee 0%, #f4fbf6 100%);
   box-shadow: 0 8px 20px rgba(22, 128, 79, 0.16);
+}
+.mv-offer.is-selected .mv-offer-label,
+.mv-offer.is-selected .mv-offer-price {
+  color: #0f6b40;
 }
 .mv-offer-badge {
   position: absolute;

@@ -344,4 +344,54 @@ describe("planting guide", () => {
     );
     expect(denied.code).toBe(401);
   });
+
+  it("accepts dotted Gemini keys and turns speech into a playable WAV", async () => {
+    const fakeKey = "AQ.fake-test-key-000000000000000000";
+    const saved = await patch({ resource: "settings", geminiKey: fakeKey });
+    expect(saved.code).toBe(200);
+    expect(saved.body.aiConfigured).toBe(true);
+    const pcm = Buffer.alloc(480).toString("base64");
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      inlineData: {
+                        mimeType: "audio/L16;codec=pcm;rate=24000",
+                        data: pcm,
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const voice = await patch({
+        resource: "ai",
+        task: "voice",
+        input: "مرحبا",
+        voice: "Kore",
+      });
+      expect(voice.code).toBe(200);
+      const wav = Buffer.from(voice.body.audio.split(",")[1], "base64");
+      expect(wav.subarray(0, 4).toString()).toBe("RIFF");
+      expect(wav.length).toBe(44 + 480);
+      const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect(call[0]).toContain("tts");
+      expect(
+        (call[1].headers as Record<string, string>)["x-goog-api-key"]
+      ).toBe(fakeKey);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

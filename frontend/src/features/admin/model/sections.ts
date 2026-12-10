@@ -8,6 +8,7 @@ export const orderSections = [
   "returns",
   "completed",
   "analytics",
+  "ai",
 ] as const;
 export type OrderSection = (typeof orderSections)[number];
 export function initialOrderSection(

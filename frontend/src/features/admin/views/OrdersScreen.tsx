@@ -21,6 +21,7 @@ import { shippingStatus } from "@shared/shipping-status";
 import { canConfirmOrder } from "../ui/order-ui";
 import { OrderRow } from "./OrderRow";
 import { ReportsScreen } from "./ReportsScreen";
+import { AiStudio } from "./AiStudio";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../ui/Menu";
 
 const PAGE_SIZE = 50;
@@ -35,6 +36,7 @@ const TITLES: Partial<Record<OrderSection, [string, string]>> = {
   returns: ["المرتجعات", "شحنات مرتجعة تحتاج قرارًا"],
   trash: ["المحذوفات", "طلبات محذوفة مؤقتًا ويمكن استرجاعها"],
   analytics: ["التقارير", "أرقام المتجر وحاسبة الربح"],
+  ai: ["الذكاء الاصطناعي", "تحليل الزبائن، نصوص، صور وصوت"],
 };
 
 const PERIODS = [
@@ -155,7 +157,9 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
         </div>
       </header>
 
-      {c.section === "analytics" ? (
+      {c.section === "ai" ? (
+        <AiStudio />
+      ) : c.section === "analytics" ? (
         <>
           <div className="ops-toolbar">
             <ReportFilters context={c} />

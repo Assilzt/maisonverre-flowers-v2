@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Archive,
   BarChart3,
+  Sparkles,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -189,6 +190,7 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
 
       <div className="ios-group">
         {queue("analytics", "التقارير", BarChart3, "indigo")}
+        {queue("ai", "الذكاء الاصطناعي", Sparkles, "pink")}
       </div>
 
       <div className="ios-nav-foot">

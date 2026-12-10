@@ -101,7 +101,8 @@ export async function updateSettings(
     if (Object.hasOwn(body, "geminiKey")) {
       // Write-only secret, like the Conversions API token.
       const key = String(body.geminiKey || "").trim();
-      if (key && !/^[A-Za-z0-9_-]{20,100}$/.test(key))
+      // Old keys look like AIza…, new ones like AQ.Ab8…
+      if (key && !/^[A-Za-z0-9._-]{20,200}$/.test(key))
         throw new Error("مفتاح Gemini غير صالح");
       updates.push({ key: "gemini_api_key", value: key });
     }
