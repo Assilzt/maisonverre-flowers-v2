@@ -6,11 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
-  Menu,
+  Menu as MenuIcon,
   PackageSearch,
   Play,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   Truck,
   X,
@@ -20,6 +21,7 @@ import type { OrderSection } from "../model/sections";
 import { shippingStatus } from "@shared/shipping-status";
 import { canConfirmOrder } from "../ui/order-ui";
 import { OrderRow } from "./OrderRow";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../ui/Menu";
 
 const PAGE_SIZE = 50;
 
@@ -94,31 +96,34 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
+  // Quiet refresh every minute while the tab is visible and nothing is open.
+  const refresh = useRef(() => {});
+  refresh.current = () => {
+    if (
+      document.visibilityState === "visible" &&
+      !c.activeOrder &&
+      !c.loading &&
+      !selectMode
+    )
+      void c.loadOrders();
+  };
+  useEffect(() => {
+    const timer = window.setInterval(() => refresh.current(), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const total = Object.entries(c.counts)
     .filter(([status]) => status !== "trashed")
     .reduce((sum, [, count]) => sum + count, 0);
-  const tabs: Array<[OrderSection, string, number, boolean]> = [
-    ["orders", "الكل", total, false],
-    ["confirmation", "تحتاج تأكيد", c.confirmationQueueCount, true],
-    ["shipping", "جاهزة للشحن", c.shippingQueueCount, true],
-    ["tracking", "قيد التوصيل", c.trackingQueueCount, false],
-    ["incomplete", "تحتاج متابعة", c.followUpCount, false],
-  ];
-  if (!tabs.some(([section]) => section === c.section))
-    tabs.push([
-      c.section,
-      TITLES[c.section]?.[0] || c.sectionTitle,
-      c.visibleOrders.length,
-      false,
-    ]);
   const [title, description] = TITLES[c.section] || [
     c.sectionTitle,
     c.sectionDescription,
   ];
-  const filtered =
-    Boolean(c.query.trim()) ||
-    c.datePreset !== "all" ||
-    Boolean(c.shippingStage);
+  const showStages =
+    c.availableStages.length > 0 &&
+    ["orders", "tracking", "completed", "returns"].includes(c.section);
+  const filterCount =
+    (c.datePreset !== "all" ? 1 : 0) + (c.shippingStage ? 1 : 0);
+  const filtered = Boolean(c.query.trim()) || filterCount > 0;
   const clearFilters = () => {
     c.setQuery("");
     c.setDatePreset("all");
@@ -146,7 +151,7 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
             onClick={() => c.setDrawerOpen(true)}
             aria-label="فتح القائمة"
           >
-            <Menu size={18} />
+            <MenuIcon size={18} />
           </button>
           <div>
             <h1>{title}</h1>
@@ -201,29 +206,6 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
         </div>
       )}
 
-      <div className="ops-segments" role="tablist" aria-label="مراحل الطلبات">
-        {tabs.map(([section, label, count, attention]) => (
-          <button
-            key={section}
-            type="button"
-            role="tab"
-            className="ops-tab"
-            aria-selected={c.section === section}
-            onClick={() => {
-              c.goToSection(section);
-              c.setShippingStage("");
-            }}
-          >
-            {label}
-            <span
-              className={"ops-count" + (attention && count ? " attention" : "")}
-            >
-              {count}
-            </span>
-          </button>
-        ))}
-      </div>
-
       <div className="ops-toolbar">
         <label className="ops-search">
           <Search size={17} />
@@ -237,18 +219,43 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
             aria-label="البحث في الطلبات"
           />
         </label>
-        <select
-          className="ops-select"
-          value={c.datePreset}
-          onChange={e => c.setDatePreset(e.target.value as typeof c.datePreset)}
-          aria-label="الفترة"
+        <Menu
+          className={"ops-btn" + (filterCount ? " tinted" : "")}
+          icon={<SlidersHorizontal size={16} />}
+          label={filterCount ? `فلترة · ${filterCount}` : "فلترة"}
         >
+          <MenuLabel>الفترة</MenuLabel>
           {PERIODS.map(([value, label]) => (
-            <option key={value} value={value}>
+            <MenuItem
+              key={value}
+              checked={c.datePreset === value}
+              onClick={() => c.setDatePreset(value)}
+            >
               {label}
-            </option>
+            </MenuItem>
           ))}
-        </select>
+          {showStages && (
+            <>
+              <MenuSeparator />
+              <MenuLabel>مرحلة الشحن</MenuLabel>
+              <MenuItem
+                checked={!c.shippingStage}
+                onClick={() => c.setShippingStage("")}
+              >
+                كل المراحل
+              </MenuItem>
+              {c.availableStages.map(stage => (
+                <MenuItem
+                  key={stage}
+                  checked={c.shippingStage === stage}
+                  onClick={() => c.setShippingStage(stage)}
+                >
+                  {shippingStatus(stage).label}
+                </MenuItem>
+              ))}
+            </>
+          )}
+        </Menu>
         {c.datePreset === "custom" && (
           <>
             <input
@@ -267,24 +274,6 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
             />
           </>
         )}
-        {c.availableStages.length > 0 &&
-          ["orders", "tracking", "completed", "returns"].includes(
-            c.section
-          ) && (
-            <select
-              className="ops-select"
-              value={c.shippingStage}
-              onChange={e => c.setShippingStage(e.target.value)}
-              aria-label="مرحلة الشحن"
-            >
-              <option value="">كل مراحل الشحن</option>
-              {c.availableStages.map(stage => (
-                <option key={stage} value={stage}>
-                  {shippingStatus(stage).label}
-                </option>
-              ))}
-            </select>
-          )}
         {filtered && (
           <button
             type="button"

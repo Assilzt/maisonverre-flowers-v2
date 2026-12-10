@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Copy, MoreHorizontal, Pencil, Truck, RefreshCw } from "lucide-react";
+import {
+  Copy,
+  MoreHorizontal,
+  Pencil,
+  Truck,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { Menu, MenuItem } from "../ui/Menu";
 import type { DashboardContext } from "../useDashboard";
 import { Dialog } from "../ui/Dialog";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -315,7 +324,7 @@ export function OrderDialog({ context: c }: { context: DashboardContext }) {
       </div>
       <footer className="dialog-footer">
         <div>
-          {canShip && tab === "shipping" ? (
+          {canShip && tab === "shipping" && (
             <button
               type="button"
               className="btn primary"
@@ -332,43 +341,38 @@ export function OrderDialog({ context: c }: { context: DashboardContext }) {
               <Truck size={14} />
               إرسال لشركة التوصيل
             </button>
-          ) : (
-            <button type="button" className="btn" onClick={c.closeOrder}>
-              إغلاق التفاصيل
-            </button>
           )}
         </div>
-        <details className="more-actions">
-          <summary className="btn">
-            <MoreHorizontal size={17} />
-            المزيد
-          </summary>
-          <div className="more-actions-menu">
-            {order.status === "trashed" ? (
-              <button
-                type="button"
-                disabled={c.loading}
-                onClick={() => act("restore")}
-              >
-                استرجاع الطلب
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="danger"
-                disabled={c.loading || !canTrash(order)}
-                title={
-                  canTrash(order)
-                    ? undefined
-                    : "ألغِ الشحنة أولاً ثم احذف الطلب"
-                }
-                onClick={() => act("trash")}
-              >
-                نقل إلى المحذوفات
-              </button>
-            )}
-          </div>
-        </details>
+        <Menu
+          className="btn"
+          up
+          align="end"
+          icon={<MoreHorizontal size={17} />}
+          label="المزيد"
+          caret={false}
+        >
+          {order.status === "trashed" ? (
+            <MenuItem
+              icon={<RotateCcw size={17} />}
+              disabled={c.loading}
+              onClick={() => act("restore")}
+            >
+              استرجاع الطلب
+            </MenuItem>
+          ) : (
+            <MenuItem
+              icon={<Trash2 size={17} />}
+              danger
+              disabled={c.loading || !canTrash(order)}
+              title={
+                canTrash(order) ? undefined : "ألغِ الشحنة أولاً ثم احذف الطلب"
+              }
+              onClick={() => act("trash")}
+            >
+              نقل إلى المحذوفات
+            </MenuItem>
+          )}
+        </Menu>
       </footer>
     </Dialog>
   );

@@ -105,6 +105,7 @@ const screen = (extra: Record<string, unknown> = {}) =>
     setQuery: vi.fn(),
     goToSection: vi.fn(),
     setShippingStage: vi.fn(),
+    setDatePreset: vi.fn(),
     openOrder: vi.fn(),
     toggleSelected: vi.fn(),
     recordContact: vi.fn(),
@@ -112,24 +113,18 @@ const screen = (extra: Record<string, unknown> = {}) =>
     startWork: vi.fn(),
     ...extra,
   }) as unknown as DashboardContext;
-it("shows queue tabs with counts and opens a queue from its tab", async () => {
+it("filters from one menu instead of a second row of queue tabs", async () => {
   const c = screen();
   await act(async () => root.render(<OrdersScreen context={c} />));
-  const tabs = Array.from(host.querySelectorAll("[role=tab]")).map(t =>
-    t.textContent?.trim()
-  );
-  expect(tabs).toEqual([
-    "الكل3",
-    "تحتاج تأكيد1",
-    "جاهزة للشحن2",
-    "قيد التوصيل0",
-    "تحتاج متابعة0",
-  ]);
-  const tab = Array.from(
-    host.querySelectorAll<HTMLButtonElement>("[role=tab]")
-  )[1];
-  await act(async () => tab.click());
-  expect(c.goToSection).toHaveBeenCalledWith("confirmation");
+  expect(host.querySelector("[role=tab]")).toBeNull();
+  expect(host.querySelector("[role=menu]")).toBeNull();
+  await act(async () => button("فلترة").click());
+  const today = Array.from(
+    host.querySelectorAll<HTMLButtonElement>("[role=menuitem]")
+  ).find(item => item.textContent?.includes("اليوم"))!;
+  await act(async () => today.click());
+  expect(c.setDatePreset).toHaveBeenCalledWith("today");
+  expect(host.querySelector("[role=menu]")).toBeNull();
 });
 it("shows selection circles only in select mode and the action bar only with a selection", async () => {
   await act(async () => root.render(<OrdersScreen context={screen()} />));

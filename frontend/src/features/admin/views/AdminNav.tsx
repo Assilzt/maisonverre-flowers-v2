@@ -1,6 +1,7 @@
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import {
   AlertTriangle,
+  Archive,
   BarChart3,
   CheckCircle2,
   Clock,
@@ -16,6 +17,7 @@ import {
   Undo2,
 } from "lucide-react";
 import "@/styles/ops.css";
+import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
 import type { DashboardContext } from "../useDashboard";
 import type { OrderSection } from "../model/sections";
 
@@ -79,6 +81,8 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
     if (onOperations) window.location.assign("/admin?tab=" + section);
     else c.goToSection(section);
   };
+  const inArchive = ["completed", "returns", "trash"].includes(c.section);
+  const [archiveOpen, setArchiveOpen] = useState(inArchive);
   const queue = (
     section: OrderSection,
     label: string,
@@ -107,7 +111,7 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
       </div>
 
       <div>
-        <p className="ios-group-title">الطلبات</p>
+        <p className="ios-group-title">العمل</p>
         <div className="ios-group">
           {queue("orders", "كل الطلبات", Inbox, "blue", c.totalOrderCount)}
           {queue(
@@ -124,67 +128,98 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
       </div>
 
       <div>
-        <p className="ios-group-title">الأرشيف</p>
         <div className="ios-group">
-          {queue(
-            "completed",
-            "تم التسليم",
-            CheckCircle2,
-            "teal",
-            c.counts.delivered || 0
+          <Item
+            icon={Archive}
+            tone="gray"
+            label="الأرشيف"
+            count={archiveOpen ? "▴" : "▾"}
+            current={inArchive && !archiveOpen}
+            onClick={() => setArchiveOpen(value => !value)}
+          />
+          {archiveOpen && (
+            <div className="ios-sub">
+              {queue(
+                "completed",
+                "تم التسليم",
+                CheckCircle2,
+                "teal",
+                c.counts.delivered || 0
+              )}
+              {queue(
+                "returns",
+                "المرتجعات",
+                Undo2,
+                "red",
+                c.counts.returned || 0
+              )}
+              {queue(
+                "trash",
+                "المحذوفات",
+                Trash2,
+                "gray",
+                c.counts.trashed || 0
+              )}
+            </div>
           )}
-          {queue("returns", "المرتجعات", Undo2, "red", c.counts.returned || 0)}
-          {queue("trash", "المحذوفات", Trash2, "gray", c.counts.trashed || 0)}
           {queue("analytics", "التقارير", BarChart3, "indigo")}
-        </div>
-      </div>
-
-      <div>
-        <p className="ios-group-title">المتجر</p>
-        <div className="ios-group">
           <Item
             icon={Package}
             tone="teal"
-            label="المنتجات وصفحات الهبوط"
+            label="المنتجات"
             href="/admin/products"
           />
-          <Item
-            icon={AlertTriangle}
-            tone="orange"
-            label="المهام والأخطاء"
-            href="/admin/operations"
-            current={onOperations}
-          />
-          <Item
-            icon={RefreshCw}
-            tone="blue"
-            label="مزامنة حالات الشحن"
-            spin={c.syncing}
+        </div>
+      </div>
+
+      <div className="ios-nav-foot">
+        <Menu
+          className="ios-item"
+          up
+          caret={false}
+          icon={
+            <span className="ios-icon gray">
+              <Settings size={16} />
+            </span>
+          }
+          label="الإعدادات والأدوات"
+        >
+          <MenuItem
+            icon={<Settings size={17} />}
+            onClick={() => {
+              c.setSettingsOpen(true);
+              c.setDrawerOpen(false);
+            }}
+          >
+            الإعدادات
+          </MenuItem>
+          <MenuItem
+            icon={
+              <RefreshCw size={17} className={c.syncing ? "ops-spin" : ""} />
+            }
             disabled={c.syncing}
             onClick={() => {
               void c.syncStatuses();
               c.setDrawerOpen(false);
             }}
-          />
-          <Item
-            icon={Settings}
-            tone="gray"
-            label="الإعدادات"
-            onClick={() => {
-              c.setSettingsOpen(true);
-              c.setDrawerOpen(false);
-            }}
-          />
-          <Item
-            icon={LogOut}
-            tone="red"
-            label="خروج"
+          >
+            مزامنة حالات الشحن
+          </MenuItem>
+          <MenuItem icon={<AlertTriangle size={17} />} href="/admin/operations">
+            المهام والأخطاء
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            icon={<LogOut size={17} />}
+            danger
             onClick={() => {
               void fetch("/api/session", { method: "DELETE" });
               c.setPassword("");
             }}
-          />
-        </div>
+          >
+            خروج
+          </MenuItem>
+        </Menu>
       </div>
 
       <div className="ios-status">

@@ -1,10 +1,14 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import {
+  Ban,
   Check,
+  Clock,
   Copy,
   MessageCircle,
   MessageSquare,
   Phone,
+  PhoneMissed,
+  PhoneOff,
   RotateCcw,
   Truck,
   X,
@@ -15,21 +19,20 @@ import {
   orderStage,
   type FlowAction,
 } from "@shared/order-flow";
-import { internationalPhone } from "@shared/phone";
 import type { DashboardContext } from "../useDashboard";
-import { customerSmsMessage } from "../presentation";
+import { Menu, MenuItem } from "../ui/Menu";
+import { confirmCancel, contactLinks, copyPhone } from "../ui/order-ui";
 import { orderStatusView, timeAgo } from "./OrderRow";
 import { canDo } from "@shared/order-flow";
 import { setCallMode, toast, useUi } from "../ui/store";
 
 const STEPS = ["جديد", "مؤكد", "مشحون", "مسلّم"];
 
-const CONTACT: Array<[FlowAction, string, string, boolean]> = [
-  ["no_answer", "لم يرد", "amber", false],
-  ["busy", "مشغول", "amber", false],
-  ["call_later", "اتصل لاحقًا", "blue", false],
-  ["wrong_number", "رقم خاطئ", "red", true],
-  ["refused", "رفض الطلب", "red", true],
+const CONTACT: Array<[FlowAction, string, ReactNode, boolean]> = [
+  ["no_answer", "لم يرد", <PhoneMissed size={17} />, false],
+  ["busy", "مشغول", <PhoneOff size={17} />, false],
+  ["call_later", "اتصل لاحقًا", <Clock size={17} />, false],
+  ["wrong_number", "رقم خاطئ", <Ban size={17} />, true],
 ];
 
 /** Header, progress and the next allowed step of an order. */
@@ -42,15 +45,12 @@ export function OrderSheetTop({
   context: DashboardContext;
   onShip: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
   const status = orderStatusView(order);
   const stage = orderStage(order);
   const actions = allowedActions(order);
   const name = order.full_name?.trim() || "عميل بدون اسم";
-  const intl = internationalPhone(order.phone);
+  const links = contactLinks(order);
   const busy = c.contactBusy || c.loading;
-  const destructive = (label: string) =>
-    window.confirm(`${label}: سيُلغى الطلب. متابعة؟`);
   // Call mode: after each call result, open the next order to call.
   const { callMode } = useUi();
   const waiting = c.orders.filter(
@@ -83,42 +83,31 @@ export function OrderSheetTop({
           {(order.price + (order.delivery_fee || 0)).toLocaleString("en-US")} دج
           · {timeAgo(order.created_at)} · {order.lead_id}
         </p>
-        <div className="sheet-quick">
-          <a href={"tel:" + order.phone}>
-            <span>
-              <Phone size={18} />
-            </span>
-            اتصال
+        <div className="sheet-contact">
+          <a className="ops-btn primary sheet-call" href={links.call}>
+            <Phone size={18} />
+            اتصال بـ <span className="num">{order.phone}</span>
           </a>
-          {intl && (
-            <a href={"https://wa.me/" + intl} target="_blank" rel="noreferrer">
-              <span>
-                <MessageCircle size={18} />
-              </span>
-              واتساب
-            </a>
-          )}
-          <a
-            href={`sms:${order.phone}?body=${encodeURIComponent(customerSmsMessage)}`}
-          >
-            <span>
-              <MessageSquare size={18} />
-            </span>
-            SMS
-          </a>
-          <button
-            type="button"
-            onClick={() =>
-              void navigator.clipboard
-                ?.writeText(order.phone)
-                .then(() => setCopied(true))
-            }
-          >
-            <span>
-              <Copy size={18} />
-            </span>
-            {copied ? "تم النسخ" : "نسخ الرقم"}
-          </button>
+          <Menu className="ops-btn tinted" label="تواصل" align="end">
+            {links.whatsapp && (
+              <MenuItem
+                icon={<MessageCircle size={17} />}
+                href={links.whatsapp}
+                external
+              >
+                واتساب
+              </MenuItem>
+            )}
+            <MenuItem icon={<MessageSquare size={17} />} href={links.sms}>
+              رسالة SMS
+            </MenuItem>
+            <MenuItem
+              icon={<Copy size={17} />}
+              onClick={() => copyPhone(order)}
+            >
+              نسخ الرقم
+            </MenuItem>
+          </Menu>
         </div>
       </section>
 
@@ -174,20 +163,32 @@ export function OrderSheetTop({
               تأكيد الطلب
             </button>
             <div className="sheet-choices">
-              {CONTACT.map(([action, label, tone, danger]) => (
-                <button
-                  type="button"
-                  key={action}
-                  className={"sheet-choice " + tone}
-                  disabled={busy}
-                  onClick={() => {
-                    if (danger && !destructive(label)) return;
-                    void contact(action);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              <Menu className="ops-btn" label="نتيجة الاتصال" up>
+                {CONTACT.map(([action, label, icon, danger]) => (
+                  <MenuItem
+                    key={action}
+                    icon={icon}
+                    danger={danger}
+                    disabled={busy}
+                    onClick={() => {
+                      if (danger && !confirmCancel(label)) return;
+                      void contact(action);
+                    }}
+                  >
+                    {label}
+                  </MenuItem>
+                ))}
+              </Menu>
+              <button
+                type="button"
+                className="ops-btn plain danger-text"
+                disabled={busy}
+                onClick={() => {
+                  if (confirmCancel("رفض الطلب")) void contact("refused");
+                }}
+              >
+                رفض الطلب
+              </button>
             </div>
           </>
         )}
@@ -203,25 +204,26 @@ export function OrderSheetTop({
               تجهيز الشحن
             </button>
             <div className="sheet-choices">
-              <button
-                type="button"
-                className="sheet-choice gray"
-                disabled={busy}
-                onClick={() => void c.changeStatus(order, "complete")}
-              >
-                <RotateCcw size={15} /> إعادة للمراجعة
-              </button>
-              <button
-                type="button"
-                className="sheet-choice red"
-                disabled={busy}
-                onClick={() => {
-                  if (destructive("إلغاء الطلب"))
-                    void c.changeStatus(order, "cancelled");
-                }}
-              >
-                <X size={15} /> إلغاء الطلب
-              </button>
+              <Menu className="ops-btn" label="خيارات أخرى" up>
+                <MenuItem
+                  icon={<RotateCcw size={17} />}
+                  disabled={busy}
+                  onClick={() => void c.changeStatus(order, "complete")}
+                >
+                  إعادة للمراجعة
+                </MenuItem>
+                <MenuItem
+                  icon={<X size={17} />}
+                  danger
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirmCancel("إلغاء الطلب"))
+                      void c.changeStatus(order, "cancelled");
+                  }}
+                >
+                  إلغاء الطلب
+                </MenuItem>
+              </Menu>
             </div>
           </>
         )}
