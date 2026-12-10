@@ -20,6 +20,7 @@ import type { OrderSection } from "../model/sections";
 import { shippingStatus } from "@shared/shipping-status";
 import { canConfirmOrder } from "../ui/order-ui";
 import { OrderRow } from "./OrderRow";
+import { ReportsScreen } from "./ReportsScreen";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "../ui/Menu";
 
 const PAGE_SIZE = 50;
@@ -33,7 +34,7 @@ const TITLES: Partial<Record<OrderSection, [string, string]>> = {
   completed: ["تم التسليم", "أرشيف الطلبات المسلّمة"],
   returns: ["المرتجعات", "شحنات مرتجعة تحتاج قرارًا"],
   trash: ["المحذوفات", "طلبات محذوفة مؤقتًا ويمكن استرجاعها"],
-  analytics: ["التحليلات", "مؤشرات مبنية على الطلبات المحمّلة"],
+  analytics: ["التقارير", "أرقام المتجر وحاسبة الربح"],
 };
 
 const PERIODS = [
@@ -95,24 +96,6 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
-  // Quiet refresh every minute while the tab is visible and nothing is open.
-  const refresh = useRef(() => {});
-  refresh.current = () => {
-    if (
-      document.visibilityState === "visible" &&
-      !c.activeOrder &&
-      !c.loading &&
-      !selectMode
-    )
-      void c.loadOrders();
-  };
-  useEffect(() => {
-    const timer = window.setInterval(() => refresh.current(), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const total = Object.entries(c.counts)
-    .filter(([status]) => status !== "trashed")
-    .reduce((sum, [, count]) => sum + count, 0);
   const [title, description] = TITLES[c.section] || [
     c.sectionTitle,
     c.sectionDescription,
@@ -121,7 +104,9 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
     c.availableStages.length > 0 &&
     ["orders", "tracking", "completed", "returns"].includes(c.section);
   const filterCount =
-    (c.datePreset !== "all" ? 1 : 0) + (c.shippingStage ? 1 : 0);
+    (c.datePreset !== "all" ? 1 : 0) +
+    (c.shippingStage ? 1 : 0) +
+    (c.productFilter ? 1 : 0);
   const filtered = Boolean(c.query.trim()) || filterCount > 0;
   const clearFilters = () => {
     c.setQuery("");
@@ -129,6 +114,7 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
     c.setDateFrom("");
     c.setDateTo("");
     c.setShippingStage("");
+    c.setProductFilter("");
   };
   const rows = c.visibleOrders;
   const pages = Math.max(1, Math.ceil(c.totalRows / PAGE_SIZE));
@@ -169,315 +155,394 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
         </div>
       </header>
 
-      {c.section === "analytics" && (
-        <div className="ops-stats">
-          <div className="ops-stat">
-            <p>إجمالي الطلبات</p>
-            <strong className="num">{total}</strong>
+      {c.section === "analytics" ? (
+        <>
+          <div className="ops-toolbar">
+            <ReportFilters context={c} />
           </div>
-          <div className="ops-stat">
-            <p>نسبة التأكيد</p>
-            <strong className="num">{c.confirmationRate}%</strong>
-          </div>
-          <div className="ops-stat">
-            <p>مرفوعة</p>
-            <strong className="num">{c.shippedCount}</strong>
-          </div>
-          <div className="ops-stat">
-            <p>تم التسليم</p>
-            <strong className="num">{c.deliveredCount}</strong>
-          </div>
-        </div>
-      )}
-
-      <div className="ops-toolbar">
-        <label className="ops-search">
-          <Search size={17} />
-          <input
-            ref={search}
-            className="ops-input"
-            type="search"
-            value={c.query}
-            onChange={e => c.setQuery(e.target.value)}
-            placeholder="بحث بالاسم، الهاتف، الولاية أو رقم التتبع"
-            aria-label="البحث في الطلبات"
-          />
-        </label>
-        <Menu
-          className={"ops-btn" + (filterCount ? " tinted" : "")}
-          icon={<SlidersHorizontal size={16} />}
-          label={filterCount ? `فلترة · ${filterCount}` : "فلترة"}
-        >
-          <MenuLabel>الفترة</MenuLabel>
-          {PERIODS.map(([value, label]) => (
-            <MenuItem
-              key={value}
-              checked={c.datePreset === value}
-              onClick={() => c.setDatePreset(value)}
+          <ReportsScreen context={c} />
+        </>
+      ) : (
+        <>
+          <div className="ops-toolbar">
+            <label className="ops-search">
+              <Search size={17} />
+              <input
+                ref={search}
+                className="ops-input"
+                type="search"
+                value={c.query}
+                onChange={e => c.setQuery(e.target.value)}
+                placeholder="بحث بالاسم، الهاتف، الولاية أو رقم التتبع"
+                aria-label="البحث في الطلبات"
+              />
+            </label>
+            <Menu
+              className={"ops-btn" + (filterCount ? " tinted" : "")}
+              icon={<SlidersHorizontal size={16} />}
+              label={filterCount ? `فلترة · ${filterCount}` : "فلترة"}
             >
-              {label}
-            </MenuItem>
-          ))}
-          {showStages && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>مرحلة الشحن</MenuLabel>
-              <MenuItem
-                checked={!c.shippingStage}
-                onClick={() => c.setShippingStage("")}
-              >
-                كل المراحل
-              </MenuItem>
-              {c.availableStages.map(stage => (
+              {c.availableProducts.length > 1 && (
+                <>
+                  <MenuLabel>المنتج</MenuLabel>
+                  <MenuItem
+                    checked={!c.productFilter}
+                    onClick={() => c.setProductFilter("")}
+                  >
+                    كل المنتجات
+                  </MenuItem>
+                  {c.availableProducts.map(item => (
+                    <MenuItem
+                      key={item.slug}
+                      checked={c.productFilter === item.slug}
+                      onClick={() => c.setProductFilter(item.slug)}
+                    >
+                      {item.name || item.slug}
+                    </MenuItem>
+                  ))}
+                  <MenuSeparator />
+                </>
+              )}
+              <MenuLabel>الفترة</MenuLabel>
+              {PERIODS.map(([value, label]) => (
                 <MenuItem
-                  key={stage}
-                  checked={c.shippingStage === stage}
-                  onClick={() => c.setShippingStage(stage)}
+                  key={value}
+                  checked={c.datePreset === value}
+                  onClick={() => c.setDatePreset(value)}
                 >
-                  {shippingStatus(stage).label}
+                  {label}
                 </MenuItem>
               ))}
-            </>
-          )}
-        </Menu>
-        {c.datePreset === "custom" && (
-          <>
-            <input
-              className="ops-input"
-              type="date"
-              value={c.dateFrom}
-              onChange={e => c.setDateFrom(e.target.value)}
-              aria-label="من تاريخ"
-            />
-            <input
-              className="ops-input"
-              type="date"
-              value={c.dateTo}
-              onChange={e => c.setDateTo(e.target.value)}
-              aria-label="إلى تاريخ"
-            />
-          </>
-        )}
-        {filtered && (
-          <button
-            type="button"
-            className="ops-btn plain"
-            onClick={clearFilters}
-          >
-            مسح
-          </button>
-        )}
-        {c.section === "shipping" && shipReady > 0 && !selectMode && (
-          <button
-            type="button"
-            className="ops-btn primary"
-            disabled={c.loading}
-            onClick={() => {
-              if (window.confirm(`رفع ${shipReady} طلب مؤكد لشركة التوصيل؟`))
-                void c.shipAll();
-            }}
-          >
-            <Truck size={17} />
-            رفع الكل ({shipReady})
-          </button>
-        )}
-        <span className="ops-result-count num">
-          {c.totalRows.toLocaleString("en-US")} طلب
-        </span>
-        {rows.length > 0 && (
-          <button
-            type="button"
-            className="ops-btn plain"
-            onClick={() => (selectMode ? stopSelecting() : setSelecting(true))}
-          >
-            {selectMode ? "تم" : "تحديد"}
-          </button>
-        )}
-      </div>
-
-      {c.section === "trash" && (
-        <p className="ops-note">
-          افتح الطلب لاسترجاعه، أو اضغط «تحديد» لعدة طلبات.
-        </p>
-      )}
-
-      {c.error && (
-        <div className="ops-banner" role="alert">
-          <span>{c.error}</span>
-          <button
-            type="button"
-            className="ops-btn small round"
-            aria-label="إغلاق التنبيه"
-            onClick={() => c.setError("")}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      <section
-        className="ops-list"
-        aria-label="قائمة الطلبات"
-        aria-busy={c.loading}
-      >
-        {c.loading && rows.length > 0 && <div className="ops-progress" />}
-        {selectMode && rows.length > 0 && (
-          <label className="ops-list-head">
-            <input
-              type="checkbox"
-              className="ops-check"
-              checked={c.allVisibleSelected}
-              onChange={c.toggleSelectAll}
-              aria-label="تحديد كل طلبات الصفحة"
-            />
-            تحديد الكل
-          </label>
-        )}
-        {c.loading && rows.length === 0 ? (
-          Array.from({ length: 6 }, (_, i) => (
-            <div className="ops-skeleton-row" key={i} aria-hidden="true">
-              <span className="ops-avatar" />
-              <span>
-                <span className="ops-skeleton" style={{ width: "55%" }} />
-                <span
-                  className="ops-skeleton"
-                  style={{ width: "80%", marginTop: 8 }}
+              {showStages && (
+                <>
+                  <MenuSeparator />
+                  <MenuLabel>مرحلة الشحن</MenuLabel>
+                  <MenuItem
+                    checked={!c.shippingStage}
+                    onClick={() => c.setShippingStage("")}
+                  >
+                    كل المراحل
+                  </MenuItem>
+                  {c.availableStages.map(stage => (
+                    <MenuItem
+                      key={stage}
+                      checked={c.shippingStage === stage}
+                      onClick={() => c.setShippingStage(stage)}
+                    >
+                      {shippingStatus(stage).label}
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </Menu>
+            {c.datePreset === "custom" && (
+              <>
+                <input
+                  className="ops-input"
+                  type="date"
+                  value={c.dateFrom}
+                  onChange={e => c.setDateFrom(e.target.value)}
+                  aria-label="من تاريخ"
                 />
-              </span>
-              <span className="ops-skeleton" />
-            </div>
-          ))
-        ) : rows.length ? (
-          rows.map((order, index) => (
-            <OrderRow
-              key={order.id}
-              order={order}
-              context={c}
-              selecting={selectMode}
-              focused={index === focused}
-            />
-          ))
-        ) : (
-          <div className="ops-empty">
-            <span className="ops-empty-icon">
-              <PackageSearch size={32} strokeWidth={1.6} />
-            </span>
-            <h2>{filtered ? "لا توجد نتائج" : "لا توجد طلبات هنا"}</h2>
-            <p>
-              {filtered
-                ? "جرّب كلمة بحث أخرى أو فترة أوسع."
-                : "ستظهر الطلبات هنا عندما تصل إلى هذه المرحلة."}
-            </p>
+                <input
+                  className="ops-input"
+                  type="date"
+                  value={c.dateTo}
+                  onChange={e => c.setDateTo(e.target.value)}
+                  aria-label="إلى تاريخ"
+                />
+              </>
+            )}
             {filtered && (
               <button
                 type="button"
-                className="ops-btn tinted"
+                className="ops-btn plain"
                 onClick={clearFilters}
               >
-                مسح البحث والفلاتر
+                مسح
+              </button>
+            )}
+            {c.section === "shipping" && shipReady > 0 && !selectMode && (
+              <button
+                type="button"
+                className="ops-btn primary"
+                disabled={c.loading}
+                onClick={() => {
+                  if (
+                    window.confirm(`رفع ${shipReady} طلب مؤكد لشركة التوصيل؟`)
+                  )
+                    void c.shipAll();
+                }}
+              >
+                <Truck size={17} />
+                رفع الكل ({shipReady})
+              </button>
+            )}
+            <span className="ops-result-count num">
+              {c.totalRows.toLocaleString("en-US")} طلب
+            </span>
+            {rows.length > 0 && (
+              <button
+                type="button"
+                className="ops-btn plain"
+                onClick={() =>
+                  selectMode ? stopSelecting() : setSelecting(true)
+                }
+              >
+                {selectMode ? "تم" : "تحديد"}
               </button>
             )}
           </div>
-        )}
-      </section>
 
-      {c.selectedIds.length > 0 && (
-        <div className="ops-bulk" role="region" aria-label="إجراءات المحدد">
-          <strong className="num">{c.selectedIds.length} محدد</strong>
-          {c.section === "trash" ? (
-            <button
-              type="button"
-              className="ops-btn small primary"
-              disabled={c.bulkBusy}
-              onClick={() => void c.bulkUpdate(null, "restore")}
-            >
-              استرجاع
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="ops-btn small primary"
-                disabled={
-                  c.bulkBusy ||
-                  !selectedOrders.length ||
-                  !selectedOrders.every(canConfirmOrder)
-                }
-                title="متاح عندما تكون كل الطلبات المحددة قابلة للتأكيد"
-                onClick={() => void c.bulkUpdate("confirmed")}
-              >
-                تأكيد
-              </button>
-              <button
-                type="button"
-                className="ops-btn small"
-                disabled={c.bulkBusy}
-                onClick={c.exportSelectedOrdersPdf}
-              >
-                <FileDown size={16} />
-                PDF
-              </button>
-              <button
-                type="button"
-                className="ops-btn small"
-                disabled={c.bulkBusy}
-                onClick={() => askCancel(selectedOrders)}
-              >
-                إلغاء الطلبات
-              </button>
-              <button
-                type="button"
-                className="ops-btn small round danger"
-                aria-label="حذف المحدد"
-                title="حذف"
-                disabled={c.bulkBusy}
-                onClick={() => {
-                  if (window.confirm("نقل الطلبات المحددة إلى المحذوفات؟"))
-                    void c.bulkUpdate(null, "trash");
-                }}
-              >
-                <Trash2 size={16} />
-              </button>
-            </>
+          {c.section === "trash" && (
+            <p className="ops-note">
+              افتح الطلب لاسترجاعه، أو اضغط «تحديد» لعدة طلبات.
+            </p>
           )}
-          <button
-            type="button"
-            className="ops-btn small round"
-            aria-label="إلغاء التحديد"
-            onClick={stopSelecting}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
 
-      {c.totalRows > PAGE_SIZE && (
-        <footer className="ops-pager">
-          <span className="num">
-            {first}–{last} من {c.totalRows.toLocaleString("en-US")}
-          </span>
-          <div>
-            <button
-              type="button"
-              className="ops-btn small tinted"
-              disabled={c.loading || c.ordersPage <= 1}
-              onClick={() => c.setOrdersPage(page => page - 1)}
-            >
-              <ChevronRight size={15} />
-              السابق
-            </button>
-            <button
-              type="button"
-              className="ops-btn small tinted"
-              disabled={c.loading || c.ordersPage >= pages}
-              onClick={() => c.setOrdersPage(page => page + 1)}
-            >
-              التالي
-              <ChevronLeft size={15} />
-            </button>
-          </div>
-        </footer>
+          {c.error && (
+            <div className="ops-banner" role="alert">
+              <span>{c.error}</span>
+              <button
+                type="button"
+                className="ops-btn small round"
+                aria-label="إغلاق التنبيه"
+                onClick={() => c.setError("")}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          <section
+            className="ops-list"
+            aria-label="قائمة الطلبات"
+            aria-busy={c.loading}
+          >
+            {c.loading && rows.length > 0 && <div className="ops-progress" />}
+            {selectMode && rows.length > 0 && (
+              <label className="ops-list-head">
+                <input
+                  type="checkbox"
+                  className="ops-check"
+                  checked={c.allVisibleSelected}
+                  onChange={c.toggleSelectAll}
+                  aria-label="تحديد كل طلبات الصفحة"
+                />
+                تحديد الكل
+              </label>
+            )}
+            {c.loading && rows.length === 0 ? (
+              Array.from({ length: 6 }, (_, i) => (
+                <div className="ops-skeleton-row" key={i} aria-hidden="true">
+                  <span className="ops-avatar" />
+                  <span>
+                    <span className="ops-skeleton" style={{ width: "55%" }} />
+                    <span
+                      className="ops-skeleton"
+                      style={{ width: "80%", marginTop: 8 }}
+                    />
+                  </span>
+                  <span className="ops-skeleton" />
+                </div>
+              ))
+            ) : rows.length ? (
+              rows.map((order, index) => (
+                <OrderRow
+                  key={order.id}
+                  order={order}
+                  context={c}
+                  selecting={selectMode}
+                  focused={index === focused}
+                />
+              ))
+            ) : (
+              <div className="ops-empty">
+                <span className="ops-empty-icon">
+                  <PackageSearch size={32} strokeWidth={1.6} />
+                </span>
+                <h2>{filtered ? "لا توجد نتائج" : "لا توجد طلبات هنا"}</h2>
+                <p>
+                  {filtered
+                    ? "جرّب كلمة بحث أخرى أو فترة أوسع."
+                    : "ستظهر الطلبات هنا عندما تصل إلى هذه المرحلة."}
+                </p>
+                {filtered && (
+                  <button
+                    type="button"
+                    className="ops-btn tinted"
+                    onClick={clearFilters}
+                  >
+                    مسح البحث والفلاتر
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {c.selectedIds.length > 0 && (
+            <div className="ops-bulk" role="region" aria-label="إجراءات المحدد">
+              <strong className="num">{c.selectedIds.length} محدد</strong>
+              {c.section === "trash" ? (
+                <button
+                  type="button"
+                  className="ops-btn small primary"
+                  disabled={c.bulkBusy}
+                  onClick={() => void c.bulkUpdate(null, "restore")}
+                >
+                  استرجاع
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="ops-btn small primary"
+                    disabled={
+                      c.bulkBusy ||
+                      !selectedOrders.length ||
+                      !selectedOrders.every(canConfirmOrder)
+                    }
+                    title="متاح عندما تكون كل الطلبات المحددة قابلة للتأكيد"
+                    onClick={() => void c.bulkUpdate("confirmed")}
+                  >
+                    تأكيد
+                  </button>
+                  <button
+                    type="button"
+                    className="ops-btn small"
+                    disabled={c.bulkBusy}
+                    onClick={c.exportSelectedOrdersPdf}
+                  >
+                    <FileDown size={16} />
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="ops-btn small"
+                    disabled={c.bulkBusy}
+                    onClick={() => askCancel(selectedOrders)}
+                  >
+                    إلغاء الطلبات
+                  </button>
+                  <button
+                    type="button"
+                    className="ops-btn small round danger"
+                    aria-label="حذف المحدد"
+                    title="حذف"
+                    disabled={c.bulkBusy}
+                    onClick={() => {
+                      if (window.confirm("نقل الطلبات المحددة إلى المحذوفات؟"))
+                        void c.bulkUpdate(null, "trash");
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="ops-btn small round"
+                aria-label="إلغاء التحديد"
+                onClick={stopSelecting}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {c.totalRows > PAGE_SIZE && (
+            <footer className="ops-pager">
+              <span className="num">
+                {first}–{last} من {c.totalRows.toLocaleString("en-US")}
+              </span>
+              <div>
+                <button
+                  type="button"
+                  className="ops-btn small tinted"
+                  disabled={c.loading || c.ordersPage <= 1}
+                  onClick={() => c.setOrdersPage(page => page - 1)}
+                >
+                  <ChevronRight size={15} />
+                  السابق
+                </button>
+                <button
+                  type="button"
+                  className="ops-btn small tinted"
+                  disabled={c.loading || c.ordersPage >= pages}
+                  onClick={() => c.setOrdersPage(page => page + 1)}
+                >
+                  التالي
+                  <ChevronLeft size={15} />
+                </button>
+              </div>
+            </footer>
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+/** Period and product for the reports; same choices as the orders filter. */
+function ReportFilters({ context: c }: { context: DashboardContext }) {
+  const products = [
+    { slug: "", name: "كل المنتجات" },
+    ...c.availableProducts.map(p => ({ slug: p.slug, name: p.name || p.slug })),
+  ];
+  return (
+    <>
+      <Menu
+        className="ops-btn"
+        label={
+          PERIODS.find(([value]) => value === c.datePreset)?.[1] || "الفترة"
+        }
+      >
+        {PERIODS.map(([value, label]) => (
+          <MenuItem
+            key={value}
+            checked={c.datePreset === value}
+            onClick={() => c.setDatePreset(value)}
+          >
+            {label}
+          </MenuItem>
+        ))}
+      </Menu>
+      {c.datePreset === "custom" && (
+        <>
+          <input
+            className="ops-input"
+            type="date"
+            value={c.dateFrom}
+            onChange={e => c.setDateFrom(e.target.value)}
+            aria-label="من تاريخ"
+          />
+          <input
+            className="ops-input"
+            type="date"
+            value={c.dateTo}
+            onChange={e => c.setDateTo(e.target.value)}
+            aria-label="إلى تاريخ"
+          />
+        </>
+      )}
+      {products.length > 2 && (
+        <Menu
+          className="ops-btn"
+          label={
+            products.find(p => p.slug === c.productFilter)?.name || "المنتج"
+          }
+        >
+          {products.map(p => (
+            <MenuItem
+              key={p.slug}
+              checked={c.productFilter === p.slug}
+              onClick={() => c.setProductFilter(p.slug)}
+            >
+              {p.name}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
   );
 }

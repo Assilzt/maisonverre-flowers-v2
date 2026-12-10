@@ -1,3 +1,5 @@
+import { AutomationSettings } from "./AutomationSettings";
+import { StoreSettings } from "./StoreSettings";
 import { InventoryTools } from "../InventoryTools";
 import { Loader2, RefreshCw, Settings, X } from "lucide-react";
 import type { DashboardContext } from "../useDashboard";
@@ -52,7 +54,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                   إعدادات المتجر
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  إدارة معرّف Meta Pixel وشركات التوصيل ومخزون الشحن.
+                  اسم المتجر، Meta، شركات التوصيل والمخزون.
                 </p>
               </div>
               <button
@@ -71,6 +73,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                 </button>
               </div>
             )}
+            <StoreSettings />
             <div className="mb-5 rounded-[18px] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_6px_20px_rgba(0,0,0,.04)]">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -123,6 +126,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
               )}
             </div>
             <MetaCapiSettings />
+            <AutomationSettings />
             <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
               <div>
                 <div className="mb-3 flex items-center justify-between">

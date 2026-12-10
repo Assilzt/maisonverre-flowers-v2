@@ -1,3 +1,4 @@
+import { AiHelper } from "../ui/AiHelper";
 import { useState } from "react";
 import {
   Copy,
@@ -306,6 +307,15 @@ export function OrderDialog({ context: c }: { context: DashboardContext }) {
               </button>
               <span className="muted">{c.commentDraft.length}/1000</span>
             </div>
+            {c.orderEvents.length > 2 && (
+              <AiHelper
+                task="summary"
+                label="✨ لخّص سجل الطلب"
+                input={() =>
+                  c.orderEvents.map(event => event.message).join("\n")
+                }
+              />
+            )}
             <section className="detail-section">
               <h3>سجل النشاط</h3>
               {c.orderEvents.length ? (

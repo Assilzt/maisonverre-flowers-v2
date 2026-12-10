@@ -17,6 +17,11 @@ export function useDashboardState() {
   const [globalCounts, setGlobalCounts] = useState<Record<string, number>>({});
   const [shippingStage, setShippingStage] = useState("");
   const [availableStages, setAvailableStages] = useState<string[]>([]);
+  // Several products can sell from one store: orders filter by product.
+  const [productFilter, setProductFilter] = useState("");
+  const [availableProducts, setAvailableProducts] = useState<
+    Array<{ slug: string; name: string | null; count: number }>
+  >([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [status, setStatus] = useState<OrderStatus | "all">("all");
   const [section, setSection] = useState<OrderSection>(() =>
@@ -177,6 +182,10 @@ export function useDashboardState() {
     setShippingStage,
     availableStages,
     setAvailableStages,
+    productFilter,
+    setProductFilter,
+    availableProducts,
+    setAvailableProducts,
     password,
     setPassword,
     passwordInput,

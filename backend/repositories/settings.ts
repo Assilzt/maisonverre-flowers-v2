@@ -19,6 +19,37 @@ export const loadMetaPixelId = async () => {
   return String(rows[0]?.value || "").trim();
 };
 
+/** Store name and logo chosen in settings; empty until the owner sets them. */
+export const loadBrand = async () => {
+  const rows =
+    (await sql!`SELECT key, value FROM atlasio_settings WHERE key IN ('store_name', 'store_logo')`) as Array<{
+      key: string;
+      value: string;
+    }>;
+  const get = (key: string) =>
+    String(rows.find(row => row.key === key)?.value || "").trim();
+  return { storeName: get("store_name"), storeLogo: get("store_logo") };
+};
+
+/** Blocklist, AI key and the Google Sheets link key. Server-only. */
+export const loadAutomation = async () => {
+  const rows =
+    (await sql!`SELECT key, value FROM atlasio_settings WHERE key IN ('blocked_phones', 'gemini_api_key', 'sheets_key')`) as Array<{
+      key: string;
+      value: string;
+    }>;
+  const get = (key: string) =>
+    String(rows.find(row => row.key === key)?.value || "").trim();
+  return {
+    blockedPhones: get("blocked_phones")
+      .split(/[\s,;]+/)
+      .map(phone => phone.replace(/^\+?213/, "0"))
+      .filter(phone => /^0\d{8,9}$/.test(phone)),
+    geminiKey: get("gemini_api_key"),
+    sheetsKey: get("sheets_key"),
+  };
+};
+
 export type CapiSettings = {
   pixelId: string;
   token: string;

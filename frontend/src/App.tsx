@@ -61,7 +61,7 @@ export default function App() {
     return () => controller.abort();
   }, [slug, isAdmin, preview]);
   useEffect(() => {
-    if (page) document.title = "MaisonVerre — " + page.name;
+    if (page) document.title = page.name;
   }, [page]);
   if (isAdmin)
     return (

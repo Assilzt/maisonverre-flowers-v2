@@ -64,7 +64,7 @@ export async function createEcoTrackParcel(
 
   const params = new URLSearchParams({
     reference: order.leadId,
-    nom_client: order.fullName || "زبون Atlasio",
+    nom_client: order.fullName || "زبون",
     telephone: phone,
     adresse: `${commune.name} - ${order.wilaya}`,
     code_postal: commune.postalCode || "",
@@ -79,7 +79,7 @@ export async function createEcoTrackParcel(
       order.shippingMode === "stock"
         ? String(Math.max(1, Math.floor(order.quantity || 1)))
         : "",
-    remarque: `Atlasio ${order.leadId}${order.giftBooklet ? " - كتيب عناية مجاني" : ""}`,
+    remarque: `${order.leadId}${order.giftBooklet ? " - كتيب عناية مجاني" : ""}`,
     weight: "1",
   });
   let response: globalThis.Response;

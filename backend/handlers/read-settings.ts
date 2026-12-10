@@ -1,11 +1,12 @@
 import {
+  loadBrand,
   loadMetaPixelId,
   loadEcoSettings,
   publicProviders,
 } from "../repositories/index.js";
 import { isAdmin } from "../http/request.js";
 import type { Request, Response } from "../http/contracts.js";
-import { capiStatus } from "./update-settings.js";
+import { automationStatus, capiStatus } from "./update-settings.js";
 export async function settings(
   request: Request,
   response: Response,
@@ -24,6 +25,8 @@ export async function settings(
     deliveryFees: ecoSettings.deliveryFees,
     shippingMode: ecoSettings.shippingMode,
     pixelId: await loadMetaPixelId(),
+    ...(await loadBrand()),
+    ...(await automationStatus()),
     ...(await capiStatus()),
   });
   return;

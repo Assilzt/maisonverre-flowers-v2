@@ -4,6 +4,7 @@ import type { Request, Response } from "../backend/http/contracts.js";
 import { flushNotifications } from "../backend/jobs/notifications.js";
 import { capiSummary, cleanupCapi, flushCapi } from "../backend/jobs/capi.js";
 import { syncShipments } from "../backend/services/shipment-sync.js";
+import { sendDailyReport } from "../backend/jobs/daily-report.js";
 export default async function jobs(request: Request, response: Response) {
   response.setHeader("Cache-Control", "no-store");
   if (!isAdmin(request) && !isCron(request)) {
@@ -31,9 +32,13 @@ export default async function jobs(request: Request, response: Response) {
       ]);
       // After the sync, so delivered/returned events it queued go out now.
       const capi = await flushCapi();
+      // Scheduled runs also send the morning Telegram report once a day.
+      const report = isCron(request)
+        ? await sendDailyReport().catch(() => ({ sent: false }))
+        : { sent: false };
       await cleanupCapi();
       await sql!`DELETE FROM mv_rate_limits WHERE expires_at<NOW()`;
-      response.status(200).json({ notifications, shipping, capi });
+      response.status(200).json({ notifications, shipping, capi, report });
       return;
     }
     const notifications =

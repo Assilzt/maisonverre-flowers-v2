@@ -69,13 +69,10 @@ export async function renderPage(
       `<script type="application/json" id="page-config">${json(page)}</script>` +
         `<script type="application/json" id="${STOREFRONT_CONFIG_ID}">${json(storefront)}</script>`
     )
-    .replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escape("MaisonVerre — " + page.name)}</title>`
-    )
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escape(page.name)}</title>`)
     .replace(
       /(<meta (?:property|name)="(?:og:title|twitter:title)" content=")[^"]*/g,
-      (_match, prefix) => prefix + escape("MaisonVerre — " + page.name)
+      (_match, prefix) => prefix + escape(page.name)
     )
     .replace(
       /(<meta (?:property|name)="(?:description|og:description|twitter:description)" content=")[^"]*/g,

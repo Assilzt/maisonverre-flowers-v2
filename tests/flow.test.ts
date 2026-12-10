@@ -11,6 +11,7 @@ import { testDatabase } from "./database";
 import { sql } from "../backend/repositories/connection";
 import { createOrder } from "../backend/handlers/create";
 import { updateOrders } from "../backend/handlers/update";
+import { readOrders } from "../backend/handlers/read";
 import { issueSession } from "../backend/auth/session";
 import { allowedActions, orderStage, canTrash } from "../shared/order-flow";
 import media from "../api/media";
@@ -270,5 +271,77 @@ describe("planting guide", () => {
         guide: [{ title: "x", text: "", image: "javascript:alert(1)" }],
       })
     ).toThrow();
+  });
+
+  it("moves an order to follow-up after 3 unanswered calls", async () => {
+    const order = await newOrder();
+    for (const result of ["no_answer", "busy"])
+      expect(
+        (await patch({ action: "contact", id: order.id, result })).code
+      ).toBe(200);
+    const third = await patch({
+      action: "contact",
+      id: order.id,
+      result: "no_answer",
+    });
+    expect(third.code).toBe(200);
+    expect(third.body.order.status).toBe("not_responding");
+  });
+
+  it("reports totals, flags risky phones and serves the Sheets CSV", async () => {
+    const first = await newOrder();
+    await patch({ id: first.id, status: "cancelled", reason: "duplicate" });
+    await newOrder();
+    const saved = await patch({
+      resource: "settings",
+      storeName: "  متجر   الورد ",
+      blockedPhones: "+213551234567\nbad",
+      sheetsKey: true,
+    });
+    expect(saved.code).toBe(200);
+    expect(saved.body.storeName).toBe("متجر الورد");
+    expect(saved.body.blockedPhones).toBe("0551234567");
+    expect(saved.body.sheetsKey).toMatch(/^[0-9a-f]{32}$/);
+    expect(saved.body.geminiKey).toBeUndefined();
+
+    const read = async (query: Record<string, string>) => {
+      const c = capture();
+      await readOrders(
+        { method: "GET", headers: admin({}).headers, query },
+        c.response
+      );
+      return c;
+    };
+    const report = await read({ resource: "report" });
+    expect(report.code).toBe(200);
+    expect(report.body.totals.orders).toBe(2);
+    expect(report.body.totals.cancelled).toBe(1);
+    expect(report.body.cancelReasons[0].reason).toBe("duplicate");
+    expect(report.body.byProduct.length).toBe(1);
+
+    const list = await read({});
+    expect(list.body.orders[0].blocked).toBe(true);
+    expect(
+      list.body.orders.find((o: any) => o.id !== first.id).past_cancels
+    ).toBe(1);
+    expect(list.body.products[0].count).toBe(2);
+
+    const csv = capture();
+    await readOrders(
+      {
+        method: "GET",
+        headers: {},
+        query: { resource: "csv", key: saved.body.sheetsKey },
+      },
+      csv.response
+    );
+    expect(csv.code).toBe(200);
+    expect(String(csv.sent)).toContain("0551234567");
+    const denied = capture();
+    await readOrders(
+      { method: "GET", headers: {}, query: { resource: "csv", key: "nope" } },
+      denied.response
+    );
+    expect(denied.code).toBe(401);
   });
 });

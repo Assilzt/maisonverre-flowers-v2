@@ -10,6 +10,7 @@ import {
   Menu,
 } from "lucide-react";
 import { Dialog } from "./Dialog";
+import { useBrand } from "./brand";
 import "@/styles/admin.css";
 import "@/styles/ios-admin.css";
 export type AdminArea =
@@ -50,9 +51,10 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const brand = useBrand();
   useEffect(() => {
-    document.title = title + " — Atlasio";
-  }, [title]);
+    document.title = title + " — " + brand.name;
+  }, [title, brand.name]);
   const links = (mobile = false) => (
     <nav
       aria-label="التنقل الرئيسي"
@@ -82,8 +84,8 @@ export function AdminShell({
       </a>
       <header className="legacy-header">
         <div className="legacy-heading">
-          <h1>MaisonVerre</h1>
-          <span>إدارة المتجر</span>
+          <h1>{brand.name}</h1>
+          <span>لوحة التحكم</span>
         </div>
         <div className="legacy-quick-actions">
           <a href="/" target="_blank" rel="noreferrer">

@@ -11,6 +11,8 @@ export function useDashboardSession(
     | "setGlobalCounts"
     | "shippingStage"
     | "setAvailableStages"
+    | "productFilter"
+    | "setAvailableProducts"
     | "query"
     | "status"
     | "section"
@@ -44,6 +46,8 @@ export function useDashboardSession(
     setGlobalCounts,
     shippingStage,
     setAvailableStages,
+    productFilter,
+    setAvailableProducts,
     query,
     status,
     section,
@@ -97,6 +101,7 @@ export function useDashboardSession(
         status: status === "all" ? "" : status,
         queue: section,
         stage: shippingStage,
+        product: productFilter,
       });
       if (dateRange) {
         const day = (d: Date) =>
@@ -131,6 +136,7 @@ export function useDashboardSession(
         )
       );
       setAvailableStages(data.stages || []);
+      setAvailableProducts(data.products || []);
       setPassword("session");
       if (!settingsLoaded.current) {
         await loadSettings(nextPassword);
@@ -204,10 +210,19 @@ export function useDashboardSession(
     if (!password) return;
     const timer = setTimeout(() => void loadOrders(), 250);
     return () => clearTimeout(timer);
-  }, [password, query, status, section, dateRange, ordersPage, shippingStage]);
+  }, [
+    password,
+    query,
+    status,
+    section,
+    dateRange,
+    ordersPage,
+    shippingStage,
+    productFilter,
+  ]);
   useEffect(
     () => setOrdersPage(1),
-    [query, status, section, dateRange, shippingStage]
+    [query, status, section, dateRange, shippingStage, productFilter]
   );
   useEffect(() => {
     if (!password) return;
@@ -215,7 +230,16 @@ export function useDashboardSession(
       if (!document.hidden) void loadOrders();
     }, 30_000);
     return () => clearInterval(timer);
-  }, [password, query, status, section, dateRange, ordersPage, shippingStage]);
+  }, [
+    password,
+    query,
+    status,
+    section,
+    dateRange,
+    ordersPage,
+    shippingStage,
+    productFilter,
+  ]);
   return { authHeaders, loadOrders, loadSettings };
 }
 export type DashboardSession = ReturnType<typeof useDashboardSession>;

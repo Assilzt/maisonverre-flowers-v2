@@ -76,6 +76,12 @@ export function OrderRow({
   const reopenable = canDo(order, "reopen");
   const name = order.full_name?.trim() || "عميل بدون اسم";
   const links = contactLinks(order);
+  // No answer for 3+ days after the follow-up rule moved it: suggest cancel.
+  const staleFollowUp =
+    order.status === "not_responding" &&
+    Boolean(order.last_contacted_at) &&
+    Date.now() - new Date(order.last_contacted_at!).getTime() >
+      3 * 24 * 3600 * 1000;
   const where = [
     place(order.wilaya) || "العنوان غير مكتمل",
     order.commune,
@@ -133,6 +139,17 @@ export function OrderRow({
           <small>دج</small>
         </span>
         <span className={"ops-badge " + status.tone}>{status.label}</span>
+        {order.blocked && <span className="ops-badge red">رقم محظور</span>}
+        {(order.past_returns || 0) > 0 && (
+          <span className="ops-badge red" title="طرود سابقة رجعت من نفس الرقم">
+            مرتجع سابق ×{order.past_returns}
+          </span>
+        )}
+        {staleFollowUp && (
+          <span className="ops-badge amber" title="لا يرد منذ أكثر من 3 أيام">
+            اقترح الإلغاء
+          </span>
+        )}
         {order.order_snapshot?.duplicateOf && (
           <span
             className="ops-badge amber"

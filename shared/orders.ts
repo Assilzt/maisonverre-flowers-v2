@@ -60,6 +60,10 @@ export type Order = {
   source_url: string | null;
   product_slug?: string;
   order_snapshot?: { name?: string; duplicateOf?: string };
+  /** Risk signals added by the orders list: same phone's history. */
+  past_returns?: number;
+  past_cancels?: number;
+  blocked?: boolean;
   status: OrderStatus;
   status_before_trash: OrderStatus | null;
   trashed_at: string | null;

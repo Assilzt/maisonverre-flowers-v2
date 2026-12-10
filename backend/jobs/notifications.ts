@@ -17,9 +17,16 @@ export async function flushNotifications(limit = 3) {
         await sql`SELECT * FROM atlasio_orders WHERE id=${job.order_id}`;
       const order = rows[0];
       if (!order) throw new Error("Order not found");
+      // A new complete order gets confirm/cancel buttons in Telegram.
       const messageId = await deliverTelegram(
         notificationText(order),
-        Number(order.telegram_message_id) || undefined
+        Number(order.telegram_message_id) || undefined,
+        order.status === "complete" && !order.ecotrack_tracking
+          ? [
+              { text: "✅ تأكيد", data: "c:" + order.id },
+              { text: "❌ إلغاء", data: "x:" + order.id },
+            ]
+          : []
       );
       await sql.transaction([
         sql`UPDATE atlasio_orders SET telegram_message_id=${messageId} WHERE id=${job.order_id}`,

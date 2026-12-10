@@ -1,3 +1,4 @@
+import { AiHelper } from "../ui/AiHelper";
 import { ArrowUp, Trash2, Plus } from "lucide-react";
 import { DEFAULT_PRODUCT, type ProductLandingConfig } from "@shared/catalog";
 import type { ProductErrors } from "./validation";
@@ -353,6 +354,15 @@ export function ProductFields({
         <div className="form-grid">
           {text("headline", "عنوان صفحة الهبوط")}
           {text("subheadline", "العنوان الفرعي")}
+          <AiHelper
+            task="captions"
+            label="✨ أفكار إعلانات بالدارجة"
+            input={() =>
+              [page.name, page.headline, page.subheadline, page.description]
+                .filter(Boolean)
+                .join("\n")
+            }
+          />
           {text("resultEyebrow", "عنوان المزايا القصير")}
           {text("resultTitle", "عنوان المزايا")}
           {text("resultDescription", "تفاصيل المزايا", true)}

@@ -12,7 +12,7 @@
   "crons": [
     {
       "path": "/api/jobs",
-      "schedule": "0 3 * * *"
+      "schedule": "0 7 * * *"
     }
   ],
   "headers": [

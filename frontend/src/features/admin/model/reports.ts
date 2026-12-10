@@ -2,6 +2,10 @@ import type { Order } from "@shared/orders";
 import { statusLabels, formatDate, escapeHtml } from "../presentation";
 import type { DashboardState } from "./state";
 
+/** Store name from the dashboard heading (set in Settings). */
+const brandName = () =>
+  document.querySelector(".ios-brand strong")?.textContent?.trim() || "";
+
 export function createReports(
   context: Pick<
     DashboardState,
@@ -32,7 +36,7 @@ export function createReports(
     reportContainer.dir = "rtl";
     reportContainer.style.cssText =
       "position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;";
-    reportContainer.innerHTML = `<style>${reportStyles}</style><main class="report"><header class="header"><div><div class="brand">Atlasio</div><div class="subtitle">تقرير مختصر للطلبيات المحددة</div></div><div class="subtitle">${escapeHtml(new Intl.DateTimeFormat("ar-DZ", { dateStyle: "medium" }).format(new Date()))}</div></header><section class="summary"><span>عدد الطلبيات: ${selectedOrders.length}</span><span>الإجمالي: ${totalValue} دج</span></section>${reportRows}<p class="footer">تقرير داخلي مختصر — Atlasio</p></main>`;
+    reportContainer.innerHTML = `<style>${reportStyles}</style><main class="report"><header class="header"><div><div class="brand">${escapeHtml(brandName())}</div><div class="subtitle">تقرير مختصر للطلبيات المحددة</div></div><div class="subtitle">${escapeHtml(new Intl.DateTimeFormat("ar-DZ", { dateStyle: "medium" }).format(new Date()))}</div></header><section class="summary"><span>عدد الطلبيات: ${selectedOrders.length}</span><span>الإجمالي: ${totalValue} دج</span></section>${reportRows}<p class="footer">تقرير داخلي مختصر — ${escapeHtml(brandName())}</p></main>`;
     document.body.appendChild(reportContainer);
     try {
       await new Promise<void>(resolve =>

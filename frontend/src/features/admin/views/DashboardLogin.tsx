@@ -2,17 +2,17 @@ import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import type { DashboardContext } from "../useDashboard";
 import "@/styles/ops.css";
+import { BrandMark, useBrand } from "../ui/brand";
 
 /** Password screen in the same iOS style as the dashboard. */
 export function DashboardLogin({ context: c }: { context: DashboardContext }) {
   const [visible, setVisible] = useState(false);
+  const brand = useBrand();
   return (
     <main className="ops-login" dir="rtl">
       <div className="ops ops-login-card">
-        <span className="ios-brand-mark ops-login-mark" aria-hidden="true">
-          M
-        </span>
-        <h1>MaisonVerre</h1>
+        <BrandMark className="ios-brand-mark ops-login-mark" />
+        <h1>{brand.name}</h1>
         <p>أدخل كلمة المرور للوصول إلى الطلبات والمنتجات.</p>
         <form
           onSubmit={e => {

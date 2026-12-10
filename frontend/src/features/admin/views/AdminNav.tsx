@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import "@/styles/ops.css";
 import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
+import { BrandMark, useBrand } from "../ui/brand";
 import type { DashboardContext } from "../useDashboard";
 import type { OrderSection } from "../model/sections";
 
@@ -84,6 +85,8 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
   };
   const inArchive = ["completed", "returns", "trash"].includes(c.section);
   const [archiveOpen, setArchiveOpen] = useState(inArchive);
+  const [ordersOpen, setOrdersOpen] = useState(true);
+  const brand = useBrand();
   const queue = (
     section: OrderSection,
     label: string,
@@ -101,82 +104,91 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
       onClick={() => open(section)}
     />
   );
+  const fold = (open: boolean) => (
+    <ChevronDown size={16} className={"ios-fold" + (open ? " open" : "")} />
+  );
   return (
     <nav className="ios-nav" aria-label="لوحة التحكم">
       <div className="ios-brand">
-        <span className="ios-brand-mark">M</span>
+        <BrandMark />
         <div>
-          <strong>MaisonVerre</strong>
-          <span>لوحة الطلبات</span>
+          <strong>{brand.name}</strong>
+          <span>لوحة التحكم</span>
         </div>
       </div>
 
-      <div>
-        <p className="ios-group-title">الطلبات</p>
-        <div className="ios-group">
-          {queue("orders", "كل الطلبات", Inbox, "blue", c.totalOrderCount)}
-          {queue(
-            "confirmation",
-            "التأكيد",
-            Phone,
-            "green",
-            c.confirmationQueueCount
-          )}
-          {queue("shipping", "الشحن", Truck, "orange", c.shippingQueueCount)}
-          {queue("tracking", "التتبع", MapPin, "indigo", c.trackingQueueCount)}
-          {queue("incomplete", "تحتاج متابعة", Clock, "pink", c.followUpCount)}
-        </div>
+      <div className="ios-group">
+        <Item
+          icon={Inbox}
+          tone="blue"
+          label="الطلبات"
+          count={fold(ordersOpen)}
+          onClick={() => setOrdersOpen(value => !value)}
+        />
+        {ordersOpen && (
+          <div className="ios-sub">
+            {queue("orders", "كل الطلبات", Inbox, "blue", c.totalOrderCount)}
+            {queue(
+              "confirmation",
+              "التأكيد",
+              Phone,
+              "green",
+              c.confirmationQueueCount
+            )}
+            {queue("shipping", "الشحن", Truck, "orange", c.shippingQueueCount)}
+            {queue(
+              "tracking",
+              "التتبع",
+              MapPin,
+              "indigo",
+              c.trackingQueueCount
+            )}
+            {queue(
+              "incomplete",
+              "تحتاج متابعة",
+              Clock,
+              "pink",
+              c.followUpCount
+            )}
+            <Item
+              icon={Archive}
+              tone="gray"
+              label="الأرشيف"
+              count={fold(archiveOpen)}
+              current={inArchive && !archiveOpen}
+              onClick={() => setArchiveOpen(value => !value)}
+            />
+            {archiveOpen && (
+              <div className="ios-sub">
+                {queue(
+                  "completed",
+                  "تم التسليم",
+                  CheckCircle2,
+                  "teal",
+                  c.counts.delivered || 0
+                )}
+                {queue(
+                  "returns",
+                  "المرتجعات",
+                  Undo2,
+                  "red",
+                  c.counts.returned || 0
+                )}
+                {queue(
+                  "trash",
+                  "المحذوفات",
+                  Trash2,
+                  "gray",
+                  c.counts.trashed || 0
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div>
-        <p className="ios-group-title">الأرشيف والمتجر</p>
-        <div className="ios-group">
-          <Item
-            icon={Archive}
-            tone="gray"
-            label="الأرشيف"
-            count={
-              <ChevronDown
-                size={16}
-                className={"ios-fold" + (archiveOpen ? " open" : "")}
-              />
-            }
-            current={inArchive && !archiveOpen}
-            onClick={() => setArchiveOpen(value => !value)}
-          />
-          {archiveOpen && (
-            <div className="ios-sub">
-              {queue(
-                "completed",
-                "تم التسليم",
-                CheckCircle2,
-                "teal",
-                c.counts.delivered || 0
-              )}
-              {queue(
-                "returns",
-                "المرتجعات",
-                Undo2,
-                "red",
-                c.counts.returned || 0
-              )}
-              {queue(
-                "trash",
-                "المحذوفات",
-                Trash2,
-                "gray",
-                c.counts.trashed || 0
-              )}
-            </div>
-          )}
-          {queue("analytics", "التقارير", BarChart3, "indigo")}
-          <Item
-            icon={Package}
-            tone="teal"
-            label="المنتجات"
-            href="/admin/products"
-          />
-        </div>
+      <div className="ios-group">
+        {queue("analytics", "التقارير", BarChart3, "indigo")}
       </div>
 
       <div className="ios-nav-foot">
@@ -211,6 +223,9 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
             }}
           >
             مزامنة حالات الشحن
+          </MenuItem>
+          <MenuItem icon={<Package size={17} />} href="/admin/products">
+            المنتجات وصفحات الهبوط
           </MenuItem>
           <MenuItem icon={<AlertTriangle size={17} />} href="/admin/operations">
             المهام والأخطاء

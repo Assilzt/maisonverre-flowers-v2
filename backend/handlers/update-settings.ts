@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   sql,
   loadEcoSettings,
+  loadAutomation,
+  loadBrand,
   loadMetaPixelId,
   loadCapiSettings,
   invalidateCapiSettings,
@@ -37,6 +40,15 @@ const providerSchema = z.object({
   token: z.string().max(2000).optional(),
   deliveryFees: feeSchema.optional(),
 });
+/** Automation settings for the dashboard: never the AI key itself. */
+export async function automationStatus() {
+  const a = await loadAutomation();
+  return {
+    blockedPhones: a.blockedPhones.join("\n"),
+    aiConfigured: Boolean(a.geminiKey),
+    sheetsKey: a.sheetsKey,
+  };
+}
 /** Public CAPI status for the dashboard: never the token itself. */
 export async function capiStatus() {
   const capi = await loadCapiSettings();
@@ -57,6 +69,47 @@ export async function updateSettings(
       const id = String(body.pixelId || "").trim();
       if (id && !/^\d{8,20}$/.test(id)) throw new Error("Pixel ID غير صالح");
       updates.push({ key: "meta_pixel_id", value: id });
+    }
+    if (Object.hasOwn(body, "storeName")) {
+      const name = String(body.storeName || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (name.length > 40) throw new Error("اسم المتجر طويل جدًا");
+      updates.push({ key: "store_name", value: name });
+    }
+    if (Object.hasOwn(body, "storeLogo")) {
+      const logo = String(body.storeLogo || "").trim();
+      if (
+        logo &&
+        !/^(\/api\/media\?id=[a-f0-9]{24}|\/images\/[\w./-]+|https:\/\/[^\s"'<>]{1,500})$/.test(
+          logo
+        )
+      )
+        throw new Error("رابط الشعار غير صالح");
+      updates.push({ key: "store_logo", value: logo });
+    }
+    if (Object.hasOwn(body, "blockedPhones")) {
+      const list = String(body.blockedPhones || "")
+        .split(/[\s,;]+/)
+        .map(phone => phone.replace(/^\+?213/, "0"))
+        .filter(phone => /^0\d{8,9}$/.test(phone));
+      updates.push({
+        key: "blocked_phones",
+        value: [...new Set(list)].slice(0, 2000).join("\n"),
+      });
+    }
+    if (Object.hasOwn(body, "geminiKey")) {
+      // Write-only secret, like the Conversions API token.
+      const key = String(body.geminiKey || "").trim();
+      if (key && !/^[A-Za-z0-9_-]{20,100}$/.test(key))
+        throw new Error("مفتاح Gemini غير صالح");
+      updates.push({ key: "gemini_api_key", value: key });
+    }
+    if (Object.hasOwn(body, "sheetsKey")) {
+      updates.push({
+        key: "sheets_key",
+        value: body.sheetsKey ? randomBytes(16).toString("hex") : "",
+      });
     }
     if (Object.hasOwn(body, "capiToken")) {
       // Write-only secret: an empty value removes it.
@@ -159,6 +212,8 @@ export async function updateSettings(
       deliveryFees: current.deliveryFees,
       shippingMode: current.shippingMode,
       pixelId: await loadMetaPixelId(),
+      ...(await loadBrand()),
+      ...(await automationStatus()),
       ...(await capiStatus()),
     });
   } catch (e) {

@@ -69,13 +69,31 @@ export function OrderSheetTop({
           </a>
           <Menu className="ops-btn tinted" label="تواصل" align="end">
             {links.whatsapp && (
-              <MenuItem
-                icon={<MessageCircle size={17} />}
-                href={links.whatsapp}
-                external
-              >
-                واتساب
-              </MenuItem>
+              <>
+                <MenuItem
+                  icon={<MessageCircle size={17} />}
+                  href={links.whatsappConfirm}
+                  external
+                >
+                  واتساب: رسالة التأكيد
+                </MenuItem>
+                {order.ecotrack_tracking && (
+                  <MenuItem
+                    icon={<Truck size={17} />}
+                    href={links.whatsappShipped}
+                    external
+                  >
+                    واتساب: الطلب في الطريق
+                  </MenuItem>
+                )}
+                <MenuItem
+                  icon={<MessageCircle size={17} />}
+                  href={links.whatsapp}
+                  external
+                >
+                  واتساب بدون رسالة
+                </MenuItem>
+              </>
             )}
             <MenuItem icon={<MessageSquare size={17} />} href={links.sms}>
               رسالة SMS

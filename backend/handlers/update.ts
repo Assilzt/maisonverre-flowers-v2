@@ -11,6 +11,7 @@ import { enqueueStatusEvent } from "../jobs/capi.js";
 import { CANCEL_REASONS, cancelReasonLabel } from "../../shared/order-flow.js";
 import type { Request, Response } from "../http/contracts.js";
 import { updateContact } from "./update-contact.js";
+import { updateAi } from "./update-ai.js";
 import { updateNote } from "./update-note.js";
 import { updateEdit } from "./update-edit.js";
 import { updateStock } from "./update-stock.js";
@@ -42,6 +43,8 @@ export async function updateOrders(
   if (body.resource === "stock")
     return updateStock(request, response, body, ecoSettings);
 
+  if (body.resource === "ai") return updateAi(response, body);
+
   if (body.resource === "settings")
     return updateSettings(request, response, body, ecoSettings);
 
@@ -60,6 +63,14 @@ export async function updateOrders(
   if (body.action === "shipAll")
     return updateShipAll(request, response, body, ecoSettings);
 
+  return updateStatus(response, body);
+}
+
+/** Confirm, cancel (with a reason), back to review or reopen one order. */
+export async function updateStatus(
+  response: Response,
+  body: Record<string, unknown>
+) {
   const orderId = Number(body.id);
   const status = String(body.status || "");
   const allowedStatuses = ["confirmed", "cancelled", "complete"];

@@ -60,12 +60,18 @@ export async function updateContact(
       : result === "refused" || result === "wrong_number"
         ? "cancelled"
         : "pending";
+  // After 3 calls without an answer the order moves to "needs follow-up".
+  const unanswered =
+    ["no_answer", "busy"].includes(result) &&
+    Number(order.contact_attempts || 0) + 1 >= 3;
   const nextOrderStatus =
     result === "confirmed"
       ? "confirmed"
       : result === "refused" || result === "wrong_number"
         ? "cancelled"
-        : order.status;
+        : unanswered
+          ? "not_responding"
+          : order.status;
   const updated =
     await sql!`UPDATE atlasio_orders SET confirmation_status = ${nextConfirmation}, contact_result = ${result}, contact_attempts = contact_attempts + 1, last_contacted_at = NOW(), status = ${nextOrderStatus}, updated_at = NOW() WHERE id = ${orderId} RETURNING ${sql!.unsafe(selectColumns)}`;
   await recordEvent(
