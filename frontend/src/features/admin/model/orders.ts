@@ -1,4 +1,10 @@
 import { toast } from "../ui/store";
+import {
+  canDo,
+  canTrash,
+  cancelReasonLabel,
+  type CancelReason,
+} from "@shared/order-flow";
 import type {
   OrderStatus,
   Order,
@@ -44,8 +50,6 @@ export function createOrderActions(
     setCommentDraft,
     setEditing,
     orders,
-    setSection,
-    setStatus,
     setContactBusy,
     commentDraft,
     setCommentBusy,
@@ -112,34 +116,6 @@ export function createOrderActions(
     setShipmentUpdates([]);
     setCommentDraft("");
   };
-  const startWork = () => {
-    const next =
-      orders.find(order => ["abandoned", "complete"].includes(order.status)) ||
-      orders.find(order => ["not_responding"].includes(order.status)) ||
-      orders.find(
-        order =>
-          order.status === "confirmed" || order.shipment_status === "failed"
-      ) ||
-      orders.find(
-        order =>
-          Boolean(order.ecotrack_tracking) &&
-          !["delivered", "returned"].includes(order.status)
-      );
-    if (!next) {
-      setError("لا توجد طلبات تحتاج إلى إجراء حالياً");
-      return;
-    }
-    const nextSection = ["abandoned", "complete"].includes(next.status)
-      ? "confirmation"
-      : ["not_responding"].includes(next.status)
-        ? "incomplete"
-        : next.status === "confirmed"
-          ? "shipping"
-          : "tracking";
-    setSection(nextSection);
-    setStatus("all");
-    openOrder(next);
-  };
   const CONTACT_TEXT: Record<string, string> = {
     confirmed: "تم تأكيد الطلب",
     no_answer: "سُجّل: لم يرد",
@@ -195,7 +171,7 @@ export function createOrderActions(
   /** One step in the order flow: confirm, cancel, back to review, reopen. */
   const changeStatus = async (
     order: Order,
-    status: "confirmed" | "cancelled" | "complete",
+    status: "confirmed" | "complete",
     silent = false
   ): Promise<boolean> => {
     setContactBusy(true);
@@ -212,11 +188,6 @@ export function createOrderActions(
         current.map(item => (item.id === order.id ? data.order : item))
       );
       if (silent) toast("تم التراجع", { tone: "info" });
-      else if (status === "cancelled")
-        toast("تم إلغاء الطلب", {
-          tone: "error",
-          undo: () => void changeStatus(data.order, "complete", true),
-        });
       else if (status === "complete")
         toast(
           order.status === "cancelled"
@@ -287,42 +258,128 @@ export function createOrderActions(
         ? current.filter(id => !visibleIds.includes(id))
         : [...new Set([...current, ...visibleIds])]
     );
+  /** One PATCH to the orders API; returns the updated order or throws. */
+  const patchOrder = async (body: Record<string, unknown>): Promise<Order> => {
+    const response = await fetch("/api/orders", {
+      method: "PATCH",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "تعذر تحديث الطلب");
+    return data.order as Order;
+  };
+  const replaceOrders = (updated: Order[]) =>
+    setOrders(current =>
+      current.map(order => updated.find(item => item.id === order.id) || order)
+    );
+  /**
+   * Runs one step on many orders, one after another, and keeps going when
+   * one fails, so the screen never shows half-applied changes as an error.
+   */
+  const runMany = async (
+    list: Order[],
+    body: (order: Order) => Record<string, unknown>
+  ) => {
+    const done: Order[] = [];
+    let failed = 0;
+    for (const order of list) {
+      try {
+        done.push(await patchOrder(body(order)));
+      } catch {
+        failed++;
+      }
+    }
+    replaceOrders(done);
+    return { done, failed };
+  };
+  /** Puts cancelled orders back where they were (new, or confirmed). */
+  const restore = async (before: Order[]) => {
+    const { done } = await runMany(before, order => ({
+      id: order.id,
+      status: "complete",
+    }));
+    const reconfirm = before.filter(order => order.status === "confirmed");
+    if (reconfirm.length)
+      await runMany(reconfirm, order => ({
+        id: order.id,
+        status: "confirmed",
+      }));
+    toast(done.length > 1 ? `تم استرجاع ${done.length} طلبات` : "تم التراجع", {
+      tone: "info",
+    });
+  };
+  /** The single way to cancel: always with a reason, always undoable. */
+  const cancelOrders = async (list: Order[], reason: CancelReason) => {
+    const allowed = list.filter(order => canDo(order, "cancel"));
+    if (!allowed.length) {
+      toast("لا يمكن إلغاء طلب مرفوع لشركة التوصيل", { tone: "error" });
+      return false;
+    }
+    setContactBusy(true);
+    setBulkBusy(true);
+    setError("");
+    try {
+      const { done, failed } = await runMany(allowed, order => ({
+        id: order.id,
+        status: "cancelled",
+        reason,
+      }));
+      const skipped = list.length - allowed.length + failed;
+      if (done.length)
+        toast(
+          (done.length > 1
+            ? `أُلغي ${done.length} طلبات`
+            : "أُلغي الطلب: " + cancelReasonLabel(reason)) +
+            (skipped ? ` · تعذر ${skipped}` : ""),
+          {
+            tone: "error",
+            undo: () =>
+              void restore(
+                allowed.filter(order => done.some(item => item.id === order.id))
+              ),
+          }
+        );
+      else toast("تعذر إلغاء الطلب", { tone: "error" });
+      setSelectedIds([]);
+      return done.length > 0;
+    } finally {
+      setContactBusy(false);
+      setBulkBusy(false);
+    }
+  };
   const bulkUpdate = async (
     nextStatus: OrderStatus | null,
     action: "trash" | "restore" | null = null
   ) => {
-    if (!selectedIds.length) return;
+    const list = orders.filter(order => selectedIds.includes(order.id));
+    if (!list.length) return;
+    // Only orders that can take this step are sent; the rest are counted.
+    const allowed =
+      nextStatus === "confirmed"
+        ? list.filter(order => canDo(order, "confirm"))
+        : action === "trash"
+          ? list.filter(canTrash)
+          : list;
     setBulkBusy(true);
     setError("");
     try {
-      const results = await Promise.all(
-        selectedIds.map(async id => {
-          const body = action ? { id, action } : { id, status: nextStatus };
-          const response = await fetch("/api/orders", {
-            method: "PATCH",
-            headers: { ...authHeaders(), "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok)
-            throw new Error(data.error || "تعذر تنفيذ العملية الجماعية");
-          return { id, order: data.order };
-        })
+      const { done, failed } = await runMany(allowed, order =>
+        action ? { id: order.id, action } : { id: order.id, status: nextStatus }
       );
-      setOrders(current =>
-        current.map(order => {
-          const result = results.find(item => item.id === order.id);
-          return result?.order || order;
-        })
+      const skipped = list.length - allowed.length + failed;
+      const verb =
+        action === "trash"
+          ? "نُقل إلى المحذوفات"
+          : action === "restore"
+            ? "استُرجع"
+            : "تم تأكيد";
+      toast(
+        `${verb} ${done.length} طلب` + (skipped ? ` · تعذر ${skipped}` : ""),
+        { tone: skipped ? "info" : "success" }
       );
       setSelectedIds([]);
       setActiveOrderId(null);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "تعذر تنفيذ العملية الجماعية"
-      );
     } finally {
       setBulkBusy(false);
     }
@@ -331,9 +388,9 @@ export function createOrderActions(
     loadShipmentDetails,
     openOrder,
     closeOrder,
-    startWork,
     recordContact,
     changeStatus,
+    cancelOrders,
     addOrderComment,
     visibleIds,
     allVisibleSelected,

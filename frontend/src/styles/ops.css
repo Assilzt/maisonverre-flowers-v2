@@ -1780,3 +1780,109 @@
 .ops-btn.danger-text {
   color: var(--red);
 }
+.ios-fold {
+  transition: transform 0.2s var(--ease);
+}
+.ios-fold.open {
+  transform: rotate(180deg);
+}
+
+/* Cancel sheet: pick a reason, then cancel */
+.cancel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(3px);
+}
+@media (min-width: 640px) {
+  .cancel-backdrop {
+    place-items: center;
+  }
+}
+.cancel-sheet {
+  width: min(420px, 100%);
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  animation: ops-menu-in 0.18s var(--ease);
+}
+.cancel-sheet h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+.cancel-sheet > p {
+  margin: 4px 0 14px;
+  color: var(--label-2);
+  font-size: 14px;
+}
+.cancel-reasons {
+  display: grid;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--fill-2);
+}
+.cancel-reasons label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.cancel-reasons label + label {
+  border-top: 1px solid var(--separator);
+}
+.cancel-reasons label.is-on {
+  color: var(--red);
+  font-weight: 600;
+}
+.cancel-reasons input {
+  accent-color: var(--red);
+  width: 18px;
+  height: 18px;
+}
+.cancel-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.cancel-actions .ops-btn {
+  flex: 1;
+  min-height: 46px;
+}
+.ops-btn.danger-solid {
+  background: var(--red);
+  color: #fff;
+}
+.ops-btn.danger-solid:hover {
+  background: #b00012;
+}
+.cancel-sheet .cancel-reasons > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--label);
+  font-weight: 500;
+}
+.cancel-sheet .cancel-reasons > label.is-on {
+  color: var(--red);
+  font-weight: 600;
+}
+.cancel-sheet .cancel-reasons input[type="radio"] {
+  flex: none;
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--red);
+}

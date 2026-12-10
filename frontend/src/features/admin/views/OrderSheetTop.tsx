@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import {
-  Ban,
   Check,
   Clock,
   Copy,
@@ -21,10 +20,9 @@ import {
 } from "@shared/order-flow";
 import type { DashboardContext } from "../useDashboard";
 import { Menu, MenuItem } from "../ui/Menu";
-import { confirmCancel, contactLinks, copyPhone } from "../ui/order-ui";
+import { contactLinks, copyPhone } from "../ui/order-ui";
 import { orderStatusView, timeAgo } from "./OrderRow";
-import { canDo } from "@shared/order-flow";
-import { setCallMode, toast, useUi } from "../ui/store";
+import { askCancel } from "../ui/store";
 
 const STEPS = ["جديد", "مؤكد", "مشحون", "مسلّم"];
 
@@ -32,7 +30,6 @@ const CONTACT: Array<[FlowAction, string, ReactNode, boolean]> = [
   ["no_answer", "لم يرد", <PhoneMissed size={17} />, false],
   ["busy", "مشغول", <PhoneOff size={17} />, false],
   ["call_later", "اتصل لاحقًا", <Clock size={17} />, false],
-  ["wrong_number", "رقم خاطئ", <Ban size={17} />, true],
 ];
 
 /** Header, progress and the next allowed step of an order. */
@@ -51,25 +48,7 @@ export function OrderSheetTop({
   const name = order.full_name?.trim() || "عميل بدون اسم";
   const links = contactLinks(order);
   const busy = c.contactBusy || c.loading;
-  // Call mode: after each call result, open the next order to call.
-  const { callMode } = useUi();
-  const waiting = c.orders.filter(
-    item => item.id !== order.id && canDo(item, "refused")
-  );
-  const next = () => {
-    if (!callMode) return;
-    const following =
-      waiting.find(item => item.status === "complete") || waiting[0];
-    if (following) c.openOrder(following);
-    else {
-      setCallMode(false);
-      c.closeOrder();
-      toast("انتهت كل الطلبات التي تحتاج اتصالًا");
-    }
-  };
-  const contact = async (result: string) => {
-    if (await c.recordContact(order, result)) next();
-  };
+  const contact = (result: string) => void c.recordContact(order, result);
 
   return (
     <>
@@ -136,14 +115,6 @@ export function OrderSheetTop({
         ))}
       </ol>
 
-      {callMode && (
-        <div className="sheet-callmode">
-          <span>وضع الاتصال · متبقٍ {waiting.length}</span>
-          <button type="button" onClick={() => setCallMode(false)}>
-            إنهاء
-          </button>
-        </div>
-      )}
       <section className="sheet-next">
         <h3>الخطوة التالية</h3>
         {actions.includes("refused") && (
@@ -157,7 +128,7 @@ export function OrderSheetTop({
               type="button"
               className="ops-btn primary sheet-main"
               disabled={busy || !actions.includes("confirm")}
-              onClick={() => void contact("confirmed")}
+              onClick={() => contact("confirmed")}
             >
               <Check size={18} />
               تأكيد الطلب
@@ -171,8 +142,8 @@ export function OrderSheetTop({
                     danger={danger}
                     disabled={busy}
                     onClick={() => {
-                      if (danger && !confirmCancel(label)) return;
-                      void contact(action);
+                      if (danger) askCancel([order]);
+                      else contact(action);
                     }}
                   >
                     {label}
@@ -183,11 +154,9 @@ export function OrderSheetTop({
                 type="button"
                 className="ops-btn plain danger-text"
                 disabled={busy}
-                onClick={() => {
-                  if (confirmCancel("رفض الطلب")) void contact("refused");
-                }}
+                onClick={() => askCancel([order])}
               >
-                رفض الطلب
+                إلغاء الطلب
               </button>
             </div>
           </>
@@ -216,10 +185,7 @@ export function OrderSheetTop({
                   icon={<X size={17} />}
                   danger
                   disabled={busy}
-                  onClick={() => {
-                    if (confirmCancel("إلغاء الطلب"))
-                      void c.changeStatus(order, "cancelled");
-                  }}
+                  onClick={() => askCancel([order])}
                 >
                   إلغاء الطلب
                 </MenuItem>

@@ -44,6 +44,7 @@ export function allowedActions(order: FlowOrder): FlowAction[] {
       "call_later",
       "wrong_number",
       "refused",
+      "cancel",
     ];
   if (order.status === "confirmed")
     return ["processing", "uncertain"].includes(order.shipment_status || "")
@@ -55,6 +56,18 @@ export function allowedActions(order: FlowOrder): FlowAction[] {
 
 export const canDo = (order: FlowOrder, action: FlowAction) =>
   allowedActions(order).includes(action);
+
+/** Why an order was cancelled; stored as the order's contact result. */
+export const CANCEL_REASONS = [
+  ["refused", "العميل رفض الطلب"],
+  ["wrong_number", "رقم خاطئ"],
+  ["duplicate", "طلب مكرر"],
+  ["unreachable", "لا يرد بعد عدة محاولات"],
+  ["other", "سبب آخر"],
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number][0];
+export const cancelReasonLabel = (reason: string) =>
+  CANCEL_REASONS.find(([id]) => id === reason)?.[1] || "سبب آخر";
 
 /** The status a manual action leads to (contact results are handled apart). */
 export const manualTarget: Partial<Record<FlowAction, string>> = {

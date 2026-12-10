@@ -72,7 +72,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
               </div>
             )}
             <div className="mb-5 rounded-[18px] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_6px_20px_rgba(0,0,0,.04)]">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-950">
                     معرّف Meta Pixel
@@ -82,7 +82,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                     التغيير يُطبّق عند إعادة تحميل صفحة المتجر.
                   </p>
                 </div>
-                <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
                   Meta
                 </span>
               </div>
@@ -97,14 +97,14 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                     placeholder="مثال: 837444182648161"
                     dir="ltr"
                     aria-label="معرّف Meta Pixel"
-                    className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] px-3 py-3 text-left text-sm font-bold tracking-wide outline-none focus:border-blue-400 focus:bg-white"
+                    className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] min-h-[46px] px-3 text-left text-sm font-bold tracking-wide outline-none focus:bg-white focus:ring-2 focus:ring-[#16804f]/30"
                   />
                 </label>
                 <button
                   type="button"
                   onClick={() => void savePixelId()}
                   disabled={savingPixelId}
-                  className="self-end rounded-xl bg-[#16804f] px-5 py-3 text-sm font-bold text-white hover:bg-[#11673f] disabled:opacity-60"
+                  className="self-end min-h-[46px] whitespace-nowrap rounded-xl bg-[#16804f] px-5 text-sm font-bold text-white hover:bg-[#11673f] disabled:opacity-60"
                 >
                   {savingPixelId ? "جارٍ الحفظ..." : "حفظ معرّف Pixel"}
                 </button>
@@ -130,7 +130,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                   <button
                     type="button"
                     onClick={startNewProvider}
-                    className="rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-white"
+                    className="rounded-xl bg-[#16804f] px-3 py-2 text-xs font-bold text-white"
                   >
                     + شركة جديدة
                   </button>
@@ -225,7 +225,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                           value={provider}
                           onChange={event => setProvider(event.target.value)}
                           dir="ltr"
-                          className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] px-3 py-3 text-left text-sm font-bold outline-none focus:ring-4 focus:ring-[rgba(22,128,79,.25)]"
+                          className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] min-h-[46px] px-3 text-left text-sm font-bold outline-none focus:ring-4 focus:ring-[rgba(22,128,79,.25)]"
                         />
                       </label>
                       <label className="block text-xs font-bold text-slate-500">
@@ -236,7 +236,7 @@ export function SettingsDialog({ context }: { context: DashboardContext }) {
                           onChange={event => setToken(event.target.value)}
                           placeholder="اتركه فارغاً للإبقاء على التوكن الحالي"
                           dir="ltr"
-                          className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] px-3 py-3 text-left text-sm font-bold outline-none focus:ring-4 focus:ring-[rgba(22,128,79,.25)]"
+                          className="mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] min-h-[46px] px-3 text-left text-sm font-bold outline-none focus:ring-4 focus:ring-[rgba(22,128,79,.25)]"
                         />
                       </label>
                       <button

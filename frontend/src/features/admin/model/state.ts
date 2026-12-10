@@ -42,7 +42,10 @@ export function useDashboardState() {
     title: string;
     message: string;
   } | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // /admin?settings=1 opens settings directly (used by the products page).
+  const [settingsOpen, setSettingsOpen] = useState(
+    () => new URLSearchParams(window.location.search).get("settings") === "1"
+  );
   const [pixelIdDraft, setPixelIdDraft] = useState("");
   const [savingPixelId, setSavingPixelId] = useState(false);
   const [pixelNotice, setPixelNotice] = useState<{

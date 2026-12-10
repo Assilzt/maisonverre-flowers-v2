@@ -103,7 +103,15 @@ afterAll(async () => {
 describe("order flow", () => {
   it("offers only the next sensible steps", () => {
     expect(allowedActions({ status: "complete", phone: "0551234567" })).toEqual(
-      ["confirm", "no_answer", "busy", "call_later", "wrong_number", "refused"]
+      [
+        "confirm",
+        "no_answer",
+        "busy",
+        "call_later",
+        "wrong_number",
+        "refused",
+        "cancel",
+      ]
     );
     expect(allowedActions({ status: "abandoned", phone: "055" })).not.toContain(
       "confirm"
@@ -151,6 +159,27 @@ describe("order flow", () => {
       id: order.id,
       result: "confirmed",
     });
+    expect(c.code).toBe(409);
+  });
+
+  it("cancels a new order with a reason and can bring it back", async () => {
+    const order = await newOrder();
+    const cancelled = await patch({
+      id: order.id,
+      status: "cancelled",
+      reason: "duplicate",
+    });
+    expect(cancelled.code).toBe(200);
+    expect(cancelled.body.order.status).toBe("cancelled");
+    expect(cancelled.body.order.contact_result).toBe("duplicate");
+    const back = await patch({ id: order.id, status: "complete" });
+    expect(back.body.order.status).toBe("complete");
+  });
+
+  it("will not cancel an order whose parcel is on its way", async () => {
+    const order = await newOrder();
+    await sql!`UPDATE atlasio_orders SET status='confirmed',ecotrack_tracking='T-7' WHERE id=${order.id}`;
+    const c = await patch({ id: order.id, status: "cancelled" });
     expect(c.code).toBe(409);
   });
 

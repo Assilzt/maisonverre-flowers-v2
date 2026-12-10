@@ -1,3 +1,4 @@
+import { CancelSheet } from "./ui/CancelSheet";
 import "@/styles/admin.css";
 import {
   AlertCircle,
@@ -122,6 +123,7 @@ export default function Dashboard() {
       </div>
       <div className="admin-surface ios-sheet">
         <OrderDialog context={context} />
+        <CancelSheet context={context} />
       </div>
       <EditOrderDialog context={context} />
       <Toaster />

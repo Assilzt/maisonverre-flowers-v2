@@ -31,6 +31,10 @@ const button = (name: string) =>
   Array.from(host.querySelectorAll("button")).find(
     b => b.textContent?.trim() === name
   )!;
+const menuItem = (name: string) =>
+  Array.from(
+    host.querySelectorAll<HTMLButtonElement>("[role=menuitem]")
+  ).find(b => b.textContent?.trim() === name)!;
 it("mounts the mobile navigation only while open and restores focus on Escape", async () => {
   await act(async () =>
     root.render(
@@ -48,7 +52,7 @@ it("mounts the mobile navigation only while open and restores focus on Escape", 
   await act(async () => trigger.click());
   expect(
     host.querySelector("[role=dialog] nav")?.querySelectorAll("a")
-  ).toHaveLength(6);
+  ).toHaveLength(5);
   expect(document.body.style.overflow).toBe("hidden");
   await act(async () =>
     document.dispatchEvent(
@@ -147,7 +151,9 @@ it("shows the useful order facts in one row and keeps actions from opening it", 
   expect(row.textContent).toContain("باتنة");
   expect(row.textContent).toContain("مكتب الشحن");
   expect(row.textContent).toContain("3,300");
-  await act(async () => button("تأكيد").click());
+  expect(row.querySelector('a[href^="tel:"]')).not.toBeNull();
+  await act(async () => button("إجراء").click());
+  await act(async () => menuItem("تأكيد الطلب").click());
   expect(c.recordContact).toHaveBeenCalledWith(c.visibleOrders[0], "confirmed");
   expect(c.openOrder).not.toHaveBeenCalled();
   await act(async () => (row as HTMLElement).click());
@@ -162,7 +168,8 @@ it("disables confirming an order whose phone is incomplete", async () => {
       />
     )
   );
-  expect(button("تأكيد").disabled).toBe(true);
+  await act(async () => button("إجراء").click());
+  expect(menuItem("تأكيد الطلب").disabled).toBe(true);
 });
 it("labels carrier states in Arabic with one color per state", () => {
   expect(orderStatusView(order())).toEqual({

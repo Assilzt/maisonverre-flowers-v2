@@ -1,6 +1,6 @@
 import "@/styles/ops.css";
 import { useEffect, useRef, useState } from "react";
-import { setCallMode } from "../ui/store";
+import { askCancel } from "../ui/store";
 import { canDo } from "@shared/order-flow";
 import {
   ChevronLeft,
@@ -8,7 +8,6 @@ import {
   FileDown,
   Menu as MenuIcon,
   PackageSearch,
-  Play,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -139,7 +138,6 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
   const shipReady = c.orders.filter(
     o => o.status === "confirmed" && !o.ecotrack_tracking
   ).length;
-  const needsWork = c.confirmationQueueCount + c.followUpCount > 0;
 
   return (
     <div className="ops">
@@ -168,20 +166,6 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
           >
             <RefreshCw size={18} className={c.loading ? "ops-spin" : ""} />
           </button>
-          {needsWork && (
-            <button
-              type="button"
-              className="ops-btn primary"
-              onClick={() => {
-                setCallMode(true);
-                c.startWork();
-              }}
-              title="يفتح أول طلب يحتاج إجراءً"
-            >
-              <Play size={16} />
-              ابدأ العمل
-            </button>
-          )}
         </div>
       </header>
 
@@ -437,10 +421,7 @@ export function OrdersScreen({ context: c }: { context: DashboardContext }) {
                 type="button"
                 className="ops-btn small"
                 disabled={c.bulkBusy}
-                onClick={() => {
-                  if (window.confirm("إلغاء الطلبات المحددة؟"))
-                    void c.bulkUpdate("cancelled");
-                }}
+                onClick={() => askCancel(selectedOrders)}
               >
                 إلغاء الطلبات
               </button>

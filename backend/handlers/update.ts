@@ -7,6 +7,8 @@ import {
   canManualTransition,
 } from "../repositories/index.js";
 import { isAdmin } from "../http/request.js";
+import { enqueueStatusEvent } from "../jobs/capi.js";
+import { CANCEL_REASONS, cancelReasonLabel } from "../../shared/order-flow.js";
 import type { Request, Response } from "../http/contracts.js";
 import { updateContact } from "./update-contact.js";
 import { updateNote } from "./update-note.js";
@@ -76,15 +78,27 @@ export async function updateOrders(
     });
     return;
   }
+  // A cancel always carries a reason, so reports can tell refusals apart.
+  const reason = CANCEL_REASONS.some(([id]) => id === body.reason)
+    ? String(body.reason)
+    : "other";
   const updated =
-    await sql!`UPDATE atlasio_orders SET status = ${status}, confirmation_status = CASE WHEN ${status} = 'confirmed' THEN 'confirmed' WHEN ${status} = 'cancelled' THEN 'cancelled' ELSE 'pending' END, contact_result = CASE WHEN ${status} = 'cancelled' THEN 'refused' ELSE contact_result END, updated_at = NOW() WHERE id = ${orderId} RETURNING ${sql!.unsafe(selectColumns)}`;
+    await sql!`UPDATE atlasio_orders SET status = ${status}, confirmation_status = CASE WHEN ${status} = 'confirmed' THEN 'confirmed' WHEN ${status} = 'cancelled' THEN 'cancelled' ELSE 'pending' END, contact_result = CASE WHEN ${status} = 'cancelled' THEN ${reason} ELSE contact_result END, meta_context = CASE WHEN ${status} = 'cancelled' THEN NULL ELSE meta_context END, updated_at = NOW() WHERE id = ${orderId} RETURNING ${sql!.unsafe(selectColumns)}`;
+  // Same Meta event as confirming from a call, whichever button was used.
+  if (status === "confirmed" && order.confirmation_status !== "confirmed")
+    await enqueueStatusEvent("OrderConfirmed", orderId).catch(error =>
+      console.error(
+        "CAPI status event",
+        error instanceof Error ? error.message : "unknown"
+      )
+    );
   await recordEvent(
     orderId,
     "status_changed",
     status === "confirmed"
       ? "تم تأكيد الطلب"
       : status === "cancelled"
-        ? "تم إلغاء الطلب"
+        ? "تم إلغاء الطلب: " + cancelReasonLabel(reason)
         : order.status === "cancelled"
           ? "أُعيد فتح الطلب للمراجعة"
           : "أُعيد الطلب للمراجعة قبل الشحن",

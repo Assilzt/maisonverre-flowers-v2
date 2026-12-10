@@ -8,11 +8,11 @@ type Queue = {
 };
 
 const input =
-  "mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] px-3 py-3 text-left text-sm font-bold tracking-wide outline-none focus:border-blue-400 focus:bg-white";
+  "mt-1.5 w-full rounded-xl border-0 bg-[rgba(118,118,128,.12)] min-h-[46px] px-3 text-left text-sm font-bold tracking-wide outline-none focus:bg-white focus:ring-2 focus:ring-[#16804f]/30";
 const primary =
-  "self-end rounded-xl bg-[#16804f] px-5 py-3 text-sm font-bold text-white hover:bg-[#11673f] disabled:opacity-60";
+  "self-end min-h-[46px] whitespace-nowrap rounded-xl bg-[#16804f] px-5 text-sm font-bold text-white hover:bg-[#11673f] disabled:opacity-60";
 const secondary =
-  "self-end rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-700 shadow-[0_1px_2px_rgba(0,0,0,.04),0_6px_20px_rgba(0,0,0,.04)] disabled:opacity-60";
+  "self-end min-h-[46px] whitespace-nowrap rounded-xl bg-[rgba(118,118,128,.12)] px-5 text-sm font-bold text-slate-800 hover:bg-[rgba(118,118,128,.2)] disabled:opacity-60";
 
 /** Conversions API token and Test Events code. The token is write-only. */
 export function MetaCapiSettings() {
@@ -76,7 +76,7 @@ export function MetaCapiSettings() {
   const failed = counts.failed || 0;
   return (
     <div className="mb-5 rounded-[18px] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_6px_20px_rgba(0,0,0,.04)]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-950">
             Meta Conversions API
@@ -87,7 +87,7 @@ export function MetaCapiSettings() {
           </p>
         </div>
         <span
-          className={`rounded-full px-3 py-1.5 text-xs font-bold ${status.capiConfigured ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
+          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${status.capiConfigured ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
         >
           {status.capiConfigured ? "مفعّل" : "غير مفعّل"}
         </span>

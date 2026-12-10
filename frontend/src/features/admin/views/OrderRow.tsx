@@ -1,16 +1,8 @@
 import type { MouseEvent } from "react";
-import {
-  Check,
-  ChevronLeft,
-  Copy,
-  MessageCircle,
-  MoreHorizontal,
-  Phone,
-  Truck,
-  X,
-} from "lucide-react";
-import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
-import { confirmCancel, contactLinks, copyPhone } from "../ui/order-ui";
+import { Check, ChevronLeft, Phone, RotateCcw, Truck, X } from "lucide-react";
+import { Menu, MenuItem } from "../ui/Menu";
+import { contactLinks } from "../ui/order-ui";
+import { askCancel } from "../ui/store";
 import type { Order } from "@shared/orders";
 import { shippingStatus } from "@shared/shipping-status";
 import type { DashboardContext } from "../useDashboard";
@@ -77,9 +69,11 @@ export function OrderRow({
   const selected = c.selectedIds.includes(order.id);
   const status = orderStatusView(order);
   // Only the next step the order flow allows is offered on the row.
-  const confirmable = canDo(order, "refused");
+  const confirmable = canDo(order, "no_answer");
   const canConfirm = canDo(order, "confirm");
   const shippable = canDo(order, "ship");
+  const cancellable = canDo(order, "cancel");
+  const reopenable = canDo(order, "reopen");
   const name = order.full_name?.trim() || "عميل بدون اسم";
   const links = contactLinks(order);
   const where = [
@@ -152,78 +146,64 @@ export function OrderRow({
         </span>
       </div>
       <div className="ops-actions" onClick={keep}>
-        {!selecting && confirmable && (
-          <button
-            type="button"
-            className="ops-btn small primary"
-            disabled={c.loading || c.contactBusy || !canConfirm}
-            title={canConfirm ? undefined : "رقم الهاتف غير مكتمل"}
-            onClick={() => void c.recordContact(order, "confirmed")}
-          >
-            <Check size={16} />
-            تأكيد
-          </button>
-        )}
-        {!selecting && shippable && (
-          <button
-            type="button"
-            className="ops-btn small primary"
-            disabled={c.loading}
-            onClick={() => void c.runAction(order.id, "ship")}
-          >
-            <Truck size={16} />
-            شحن
-          </button>
-        )}
         {!selecting && (
-          <Menu
-            className="ops-btn small round"
-            align="end"
-            icon={<MoreHorizontal size={17} />}
-            title={"خيارات طلب " + name}
+          <a
+            className="ops-btn small round tinted"
+            href={links.call}
+            aria-label={"اتصال بـ " + name}
+            title="اتصال"
           >
-            <MenuItem icon={<Phone size={17} />} href={links.call}>
-              اتصال
-            </MenuItem>
-            {links.whatsapp && (
-              <MenuItem
-                icon={<MessageCircle size={17} />}
-                href={links.whatsapp}
-                external
-              >
-                واتساب
-              </MenuItem>
-            )}
-            <MenuItem
-              icon={<Copy size={17} />}
-              onClick={() => copyPhone(order)}
+            <Phone size={16} />
+          </a>
+        )}
+        {!selecting &&
+          (canConfirm || shippable || cancellable || reopenable) && (
+            <Menu
+              className="ops-btn small"
+              align="end"
+              label="إجراء"
+              title={"إجراءات طلب " + name}
             >
-              نسخ الرقم
-            </MenuItem>
-            <MenuItem
-              icon={<ChevronLeft size={17} />}
-              onClick={() => c.openOrder(order)}
-            >
-              فتح التفاصيل
-            </MenuItem>
-            {confirmable && (
-              <>
-                <MenuSeparator />
+              {confirmable && (
+                <MenuItem
+                  icon={<Check size={17} />}
+                  disabled={c.loading || c.contactBusy || !canConfirm}
+                  title={canConfirm ? undefined : "رقم الهاتف غير مكتمل"}
+                  onClick={() => void c.recordContact(order, "confirmed")}
+                >
+                  تأكيد الطلب
+                </MenuItem>
+              )}
+              {shippable && (
+                <MenuItem
+                  icon={<Truck size={17} />}
+                  disabled={c.loading}
+                  onClick={() => c.openOrder(order)}
+                >
+                  تجهيز الشحن
+                </MenuItem>
+              )}
+              {reopenable && (
+                <MenuItem
+                  icon={<RotateCcw size={17} />}
+                  disabled={c.contactBusy}
+                  onClick={() => void c.changeStatus(order, "complete")}
+                >
+                  إعادة فتح الطلب
+                </MenuItem>
+              )}
+              {cancellable && (
                 <MenuItem
                   icon={<X size={17} />}
                   danger
                   disabled={c.loading || c.contactBusy}
-                  onClick={() => {
-                    if (confirmCancel("رفض الطلب"))
-                      void c.recordContact(order, "refused");
-                  }}
+                  onClick={() => askCancel([order])}
                 >
-                  رفض الطلب
+                  إلغاء الطلب
                 </MenuItem>
-              </>
-            )}
-          </Menu>
-        )}
+              )}
+            </Menu>
+          )}
       </div>
       <ChevronLeft className="ops-chevron" size={18} aria-hidden="true" />
     </div>

@@ -4,6 +4,7 @@ import {
   Archive,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Inbox,
   LogOut,
@@ -111,7 +112,7 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
       </div>
 
       <div>
-        <p className="ios-group-title">العمل</p>
+        <p className="ios-group-title">الطلبات</p>
         <div className="ios-group">
           {queue("orders", "كل الطلبات", Inbox, "blue", c.totalOrderCount)}
           {queue(
@@ -128,12 +129,18 @@ export function AdminNav({ context: c }: { context: DashboardContext }) {
       </div>
 
       <div>
+        <p className="ios-group-title">الأرشيف والمتجر</p>
         <div className="ios-group">
           <Item
             icon={Archive}
             tone="gray"
             label="الأرشيف"
-            count={archiveOpen ? "▴" : "▾"}
+            count={
+              <ChevronDown
+                size={16}
+                className={"ios-fold" + (archiveOpen ? " open" : "")}
+              />
+            }
             current={inArchive && !archiveOpen}
             onClick={() => setArchiveOpen(value => !value)}
           />

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   ClipboardList,
   Package,
-  Truck,
+  AlertTriangle,
   BarChart3,
   Settings,
   ArrowUpLeft,
@@ -18,23 +18,22 @@ export const navigation = [
   { id: "orders", label: "الطلبات", href: "/admin", icon: ClipboardList },
   { id: "products", label: "المنتجات", href: "/admin/products", icon: Package },
   {
-    id: "shipping",
-    label: "الشحن والمخزون",
-    href: "/admin/shipping",
-    icon: Truck,
+    id: "reports",
+    label: "التقارير",
+    href: "/admin?tab=analytics",
+    icon: BarChart3,
   },
-  { id: "reports", label: "التقارير", href: "/admin/reports", icon: BarChart3 },
   {
     id: "settings",
     label: "الإعدادات",
-    href: "/admin/settings",
+    href: "/admin?settings=1",
     icon: Settings,
   },
   {
     id: "overview",
     label: "المهام والأخطاء",
-    href: "/admin/overview",
-    icon: BarChart3,
+    href: "/admin/operations",
+    icon: AlertTriangle,
   },
 ] as const;
 export function AdminShell({
@@ -89,9 +88,6 @@ export function AdminShell({
         <div className="legacy-quick-actions">
           <a href="/" target="_blank" rel="noreferrer">
             <ArrowUpLeft size={16} /> المتجر
-          </a>
-          <a href="/admin/products">
-            <Package size={16} /> محرر الصفحات
           </a>
           <button type="button" onClick={() => void logout()}>
             <LogOut size={16} /> خروج
